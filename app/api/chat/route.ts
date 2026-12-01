@@ -9,14 +9,14 @@ import {
 
 import { DEFAULT_MODEL, isModelAllowed } from "@/lib/models"
 import { getTools, type ChatUIMessage } from "@/tools"
-
+import { google } from "@ai-sdk/google";
 export const maxDuration = 30
 
 const MAX_OUTPUT_TOKENS = 8192
 
-// This endpoint is public and spends your AI Gateway credits on every request.
-// Before exposing it to real traffic, add a rate limit (e.g. Vercel Firewall /
-// WAF or @upstash/ratelimit), authentication, and an AI Gateway spend limit.
+// This endpoint is public. Before exposing it to real traffic, add a rate limit
+// (e.g. Vercel Firewall / WAF or @upstash/ratelimit) and authentication so a
+// single client can't drain your Google AI quota.
 // See the README "Security" section.
 export async function POST(req: Request) {
   let body: unknown
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   }
 
   const result = streamText({
-    model: modelId,
+    model: google(modelId),
     messages: await convertToModelMessages(messages),
     tools,
     stopWhen: isStepCount(5),
