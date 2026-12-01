@@ -12,9 +12,18 @@ import { ReasoningPart } from "@/components/parts/reasoning-part"
 import { SourcesPart } from "@/components/parts/sources-part"
 import { TextPart } from "@/components/parts/text-part"
 import { WebSearchPart } from "@/components/parts/web-search-part"
+import {
+  Attachment,
+  AttachmentContent,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent } from "@/components/ui/message"
 import { Trace } from "@/components/ui/trace"
+import { FileIcon } from "lucide-react"
+import Image from "next/image"
 
 type StepPart = Extract<
   ChatMessagePart,
@@ -33,17 +42,54 @@ export function ChatMessage({
   onRetry?: () => void
 }) {
   if (message.role === "user") {
+    const files = message.parts.filter((part) => part.type === "file")
+    const text = message.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("")
+
     return (
       <Message align="end">
         <MessageContent>
-          <Bubble align="end" variant="muted">
-            <BubbleContent>
-              {message.parts
-                .filter((part) => part.type === "text")
-                .map((part) => part.text)
-                .join("")}
-            </BubbleContent>
-          </Bubble>
+          {files.length > 0 && (
+            <AttachmentGroup className="justify-end">
+              {files.map((file, index) => {
+                const isImage = file.mediaType.startsWith("image/")
+                return (
+                  <Attachment
+                    key={`${file.filename ?? file.mediaType}-${index}`}
+                    size="sm"
+                    className="max-w-56"
+                  >
+                    <AttachmentMedia variant={isImage ? "image" : "icon"}>
+                      {isImage ? (
+                        <Image
+                          src={file.url}
+                          alt={file.filename ?? "Uploaded image"}
+                          width={40}
+                          height={40}
+                          unoptimized
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <FileIcon aria-hidden="true" />
+                      )}
+                    </AttachmentMedia>
+                    <AttachmentContent>
+                      <AttachmentTitle>
+                        {file.filename ?? "Attached file"}
+                      </AttachmentTitle>
+                    </AttachmentContent>
+                  </Attachment>
+                )
+              })}
+            </AttachmentGroup>
+          )}
+          {text && (
+            <Bubble align="end" variant="muted">
+              <BubbleContent>{text}</BubbleContent>
+            </Bubble>
+          )}
         </MessageContent>
       </Message>
     )
