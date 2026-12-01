@@ -8,7 +8,7 @@ export function Suggestions({
   onSelect,
   suggestions,
 }: {
-  onSelect: (prompt: string) => void
+  onSelect: (suggestion: PromptSuggestion) => void
   suggestions: PromptSuggestion[]
 }) {
   return (
@@ -18,7 +18,7 @@ export function Suggestions({
           key={suggestion.label}
           variant="outline"
           size="sm"
-          onClick={() => onSelect(suggestion.prompt)}
+          onClick={() => onSelect(suggestion)}
         >
           {suggestion.label}
         </Button>

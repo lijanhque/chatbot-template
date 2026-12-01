@@ -3,7 +3,7 @@ import { z } from "zod"
 
 export const askUser = tool({
   description:
-    "Ask the user clarifying questions when their request is ambiguous. Provide one or more questions, each with exactly 3 short, distinct answer choices. The user can also answer in their own words.",
+    "Use this tool before answering planning, recommendation, or personalized decision requests when important user details are missing. Do not ask those clarifying questions in plain text. Provide one or more concise questions, each with exactly 3 short, distinct answer choices; the user can also answer in their own words. After receiving answers, continue the original request.",
   inputSchema: z.object({
     questions: z
       .array(
