@@ -1,12 +1,11 @@
-import { Geist, Geist_Mono } from "next/font/google"
+import { Manrope, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { SiteHeader } from "@/components/site-header"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
-const fontSans = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const fontSans = Manrope({ subsets: ["latin"], variable: "--font-sans" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
@@ -32,10 +31,7 @@ export default function RootLayout({
       <body>
         <ThemeProvider>
           <TooltipProvider>
-            <div className="flex h-svh flex-col">
-              <SiteHeader />
-              {children}
-            </div>
+            <div className="flex h-svh flex-col">{children}</div>
           </TooltipProvider>
         </ThemeProvider>
       </body>

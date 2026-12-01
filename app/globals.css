@@ -5,6 +5,71 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@keyframes vertix-shimmer {
+  0%,
+  100% {
+    background-position: 100% center;
+  }
+  50% {
+    background-position: 0% center;
+  }
+}
+
+@keyframes vertix-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 20px color-mix(in srgb, var(--primary) 48%, transparent);
+  }
+}
+
+.vertix-mark {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.7rem;
+  background: linear-gradient(
+    115deg,
+    var(--primary) 25%,
+    color-mix(in srgb, var(--primary) 58%, white) 50%,
+    var(--primary) 75%
+  );
+  background-size: 220% 100%;
+  color: var(--primary-foreground);
+  font-size: 1rem;
+  font-weight: 800;
+  animation:
+    vertix-shimmer 8s ease-in-out infinite,
+    vertix-glow 6s ease-in-out infinite;
+}
+
+.vertix-wordmark {
+  background: linear-gradient(
+    110deg,
+    currentColor 28%,
+    color-mix(in srgb, var(--primary) 58%, white) 50%,
+    currentColor 72%
+  );
+  background-size: 230% 100%;
+  background-clip: text;
+  color: transparent;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  animation: vertix-shimmer 9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vertix-mark,
+  .vertix-wordmark {
+    animation: none;
+  }
+}
+
 .typeset-docs {
   --typeset-font-body: var(--font-sans);
   --typeset-font-heading: var(--font-sans);
