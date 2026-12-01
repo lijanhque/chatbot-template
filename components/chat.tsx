@@ -123,7 +123,11 @@ export function Chat({
     setSidebarOpen(false)
   }
 
-  function sendPrompt(text: string, files: FileUIPart[] = []) {
+  function sendPrompt(
+    text: string,
+    files: FileUIPart[] = [],
+    askUserFirst = false
+  ) {
     if (!user) {
       router.push("/login")
       return
@@ -134,7 +138,13 @@ export function Chat({
     setConversationError("")
     return sendMessage(
       { text, files },
-      { body: { model: resolvedModel, conversationId } }
+      {
+        body: {
+          model: resolvedModel,
+          conversationId,
+          ...(askUserFirst ? { askUserFirst: true } : {}),
+        },
+      }
     )
   }
 
@@ -514,7 +524,13 @@ export function Chat({
                 <EmptyContent>
                   <Suggestions
                     suggestions={suggestions}
-                    onSelect={(prompt) => sendPrompt(prompt)}
+                    onSelect={(suggestion) =>
+                      sendPrompt(
+                        suggestion.prompt,
+                        [],
+                        suggestion.askUserFirst
+                      )
+                    }
                   />
                 </EmptyContent>
               </Empty>

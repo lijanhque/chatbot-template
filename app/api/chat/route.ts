@@ -31,6 +31,7 @@ const MAX_PROMPT_CHARACTERS = 100_000
 const chatRequestSchema = z.object({
   conversationId: z.string().uuid(),
   model: z.string().optional(),
+  askUserFirst: z.boolean().optional(),
   messages: z.array(z.unknown()).min(1).max(MAX_MESSAGES),
 })
 
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
 
   const { conversationId, messages: incomingMessages } = parsedBody.data
   const modelId = parsedBody.data.model ?? DEFAULT_MODEL
+  const askUserFirst = parsedBody.data.askUserFirst === true
 
   if (!isModelAllowed(modelId)) {
     return Response.json(
@@ -168,7 +170,15 @@ export async function POST(req: Request) {
     result = streamText({
       model: google(modelId),
       messages: modelMessages,
+      system: [
+        "You are Vertix, a helpful AI assistant.",
+        "When a request involves planning, recommendations, or a personalized decision and important details are missing, use the ask_user tool to collect them before giving the answer. Do not replace the questionnaire with questions in plain text.",
+        "Ask only the necessary concise questions, with three useful choices per question and support for a custom answer. After the user answers, continue with the requested help.",
+      ].join("\n"),
       tools,
+      toolChoice: askUserFirst
+        ? { type: "tool", toolName: "ask_user" }
+        : "auto",
       stopWhen: isStepCount(5),
       maxOutputTokens: reservation.maxOutputTokens,
       abortSignal: req.signal,

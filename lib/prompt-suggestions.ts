@@ -1,6 +1,7 @@
 export type PromptSuggestion = {
   label: string
   prompt: string
+  askUserFirst?: boolean
 }
 
 export const promptSuggestions: PromptSuggestion[] = [
@@ -17,7 +18,8 @@ export const promptSuggestions: PromptSuggestion[] = [
   {
     label: "Plan a focused week",
     prompt:
-      "Help me plan a balanced, productive week. Ask what you need to know, then make a practical schedule.",
+      "Help me plan a balanced, productive week, then make a practical schedule.",
+    askUserFirst: true,
   },
   {
     label: "Turn notes into action",
@@ -27,7 +29,8 @@ export const promptSuggestions: PromptSuggestion[] = [
   {
     label: "Find a quick recipe",
     prompt:
-      "Suggest a tasty weeknight meal that takes about 30 minutes. Ask what ingredients or dietary needs I have.",
+      "Suggest a tasty weeknight meal that takes about 30 minutes.",
+    askUserFirst: true,
   },
   {
     label: "Learn in five minutes",
@@ -37,7 +40,8 @@ export const promptSuggestions: PromptSuggestion[] = [
   {
     label: "Compare two choices",
     prompt:
-      "Help me compare two options I’m considering. Ask what matters to me, then give me a concise pros-and-cons table.",
+      "Help me compare two options I’m considering, then give me a concise pros-and-cons table.",
+    askUserFirst: true,
   },
   {
     label: "Get help with code",
@@ -56,12 +60,14 @@ export const promptSuggestions: PromptSuggestion[] = [
   {
     label: "Plan a relaxing trip",
     prompt:
-      "Help me plan a relaxing weekend trip. Ask about my budget, starting location, and what I enjoy doing.",
+      "Help me plan a relaxing weekend trip.",
+    askUserFirst: true,
   },
   {
     label: "Practice a language",
     prompt:
-      "Help me practice a language conversation. Ask which language and level, then chat with me and gently correct mistakes.",
+      "Help me practice a language conversation and gently correct my mistakes.",
+    askUserFirst: true,
   },
 ]
 
