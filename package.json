@@ -15,9 +15,11 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.65",
     "@ai-sdk/gateway": "^4.0.96",
+    "@ai-sdk/google": "^4.0.129",
     "@ai-sdk/openai": "^4.0.78",
     "@ai-sdk/react": "^4.0.121",
     "@base-ui/react": "^1.8.0",
+    "@exalabs/ai-sdk": "^2.1.0",
     "@shadcn/react": "^0.3.1",
     "ai": "^7.0.118",
     "class-variance-authority": "^0.7.1",
