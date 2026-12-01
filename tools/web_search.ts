@@ -1,12 +1,11 @@
-import { anthropic } from "@ai-sdk/anthropic"
-import { openai } from "@ai-sdk/openai"
+import { webSearch } from "@exalabs/ai-sdk"
 
 export function getWebSearch(modelId: string) {
-  if (modelId.startsWith("openai/")) {
-    return openai.tools.webSearch()
-  }
-  if (modelId.startsWith("anthropic/")) {
-    return anthropic.tools.webSearch_20260209()
-  }
-  return undefined
+  return webSearch({
+    type: "auto",
+    numResults: 10,
+    contents: {
+      text: { maxCharacters: 3000 },
+    },
+  })
 }
