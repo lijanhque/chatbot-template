@@ -11,6 +11,7 @@ const baseURL = process.env.BETTER_AUTH_URL ?? {
   allowedHosts: [
     "*.app.github.dev",
     "chatbot-template-ebon-zeta.vercel.app",
+    "chatbot-template-beryl-three.vercel.app",
     "localhost:3000",
     "127.0.0.1:3000",
   ],
@@ -27,6 +28,7 @@ export const auth = betterAuth({
   trustedOrigins: [
     "https://*.app.github.dev",
     "https://chatbot-template-ebon-zeta.vercel.app",
+  "  https://chatbot-template-beryl-three.vercel.app",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ],
