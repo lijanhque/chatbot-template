@@ -8,7 +8,10 @@ import {
 import { MessageActions } from "@/components/message-actions"
 import { AskUserPart } from "@/components/parts/ask-user-part"
 import { GithubRepoPart } from "@/components/parts/github-repo-part"
+import { GitHubPluginPart } from "@/components/parts/github-plugin-part"
 import { ReasoningPart } from "@/components/parts/reasoning-part"
+import { ParallelWebPart } from "@/components/parts/parallel-web-part"
+import { CodeExecutionPart } from "@/components/parts/code-execution-part"
 import { SourcesPart } from "@/components/parts/sources-part"
 import { TextPart } from "@/components/parts/text-part"
 import { WebSearchPart } from "@/components/parts/web-search-part"
@@ -28,7 +31,17 @@ import Image from "next/image"
 type StepPart = Extract<
   ChatMessagePart,
   {
-    type: "reasoning" | "tool-github_repo" | "tool-ask_user" | "tool-web_search"
+    type:
+      | "reasoning"
+      | "tool-github_repo"
+      | "tool-ask_user"
+      | "tool-web_search"
+      | "tool-parallel_search"
+      | "tool-parallel_extract"
+      | "tool-executeCode"
+      | "tool-github_issues"
+      | "tool-github_pull_requests"
+      | "tool-github_repository"
   }
 >
 
@@ -36,10 +49,14 @@ export function ChatMessage({
   message,
   isStreaming = false,
   onRetry,
+  onGithubApproval,
+  onQuestionSubmit,
 }: {
   message: ChatUIMessage
   isStreaming?: boolean
   onRetry?: () => void
+  onGithubApproval: (approvalId: string, approved: boolean) => void
+  onQuestionSubmit?: (answers: { question: string; answer: string }[]) => void
 }) {
   if (message.role === "user") {
     const files = message.parts.filter((part) => part.type === "file")
@@ -142,11 +159,42 @@ export function ChatMessage({
                         isStreaming={isStreaming}
                       />
                     )
+                  case "tool-parallel_search":
+                  case "tool-parallel_extract":
+                    return (
+                      <ParallelWebPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-executeCode":
+                    return (
+                      <CodeExecutionPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-github_issues":
+                  case "tool-github_pull_requests":
+                  case "tool-github_repository":
+                    return (
+                      <GitHubPluginPart
+                        key={part.toolCallId}
+                        part={part}
+                        onApproval={onGithubApproval}
+                      />
+                    )
                 }
               })}
             </Trace>
           ) : (
-            <TextPart key={index} part={block} />
+            <TextPart
+              key={index}
+              part={block}
+              onQuestionSubmit={onQuestionSubmit}
+            />
           )
         )}
         {!isStreaming && <SourcesPart parts={message.parts} />}
@@ -194,7 +242,13 @@ function isStepPart(part: ChatMessagePart): part is StepPart {
   return (
     part.type === "reasoning" ||
     part.type === "tool-github_repo" ||
-    part.type === "tool-web_search"
+    part.type === "tool-web_search" ||
+    part.type === "tool-parallel_search" ||
+    part.type === "tool-parallel_extract" ||
+    part.type === "tool-executeCode" ||
+    part.type === "tool-github_issues" ||
+    part.type === "tool-github_pull_requests" ||
+    part.type === "tool-github_repository"
   )
 }
 

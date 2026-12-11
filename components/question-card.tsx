@@ -16,6 +16,11 @@ import {
   QuestionnaireTitle,
 } from "@/components/ui/questionnaire"
 
+export type QuestionnaireQuestion = {
+  question: string
+  choices: string[]
+}
+
 export function QuestionCard({
   part,
   onAnswer,
@@ -36,54 +41,66 @@ export function QuestionCard({
             Preparing a question…
           </div>
         ) : (
-          <Questionnaire
+          <QuestionnaireForm
             key={part.toolCallId}
-            defaultItem="q0"
-            items={questions.map((question, index) => ({
-              choices: question.choices.map((choice) => ({ value: choice })),
-              name: `q${index}`,
-              required: true,
-            }))}
-            onSubmit={(event) => {
-              event.preventDefault()
-              const formData = new FormData(event.currentTarget)
-              onAnswer(
-                part.toolCallId,
-                questions.map((question, index) => ({
-                  question: question.question,
-                  answer: String(formData.get(`q${index}`) ?? ""),
-                }))
-              )
-            }}
-          >
-            {questions.length > 1 && (
-              <QuestionnaireProgress className="-mb-4" />
-            )}
-            {questions.map((question, index) => (
-              <QuestionnaireItem key={index} name={`q${index}`} required>
-                <QuestionnaireTitle>{question.question}</QuestionnaireTitle>
-                <QuestionnaireChoices>
-                  {question.choices.map((choice) => (
-                    <QuestionnaireChoice key={choice} value={choice}>
-                      {choice}
-                    </QuestionnaireChoice>
-                  ))}
-                  <QuestionnaireInput
-                    aria-label="Another answer"
-                    placeholder="Type another answer…"
-                  />
-                </QuestionnaireChoices>
-                <QuestionnaireError />
-              </QuestionnaireItem>
-            ))}
-            <QuestionnaireActions>
-              <QuestionnairePrevious />
-              <QuestionnaireNext>Next</QuestionnaireNext>
-              <QuestionnaireSubmit>Answer</QuestionnaireSubmit>
-            </QuestionnaireActions>
-          </Questionnaire>
+            questions={questions}
+            onAnswer={(answers) => onAnswer(part.toolCallId, answers)}
+          />
         )}
       </div>
     </div>
+  )
+}
+
+export function QuestionnaireForm({
+  questions,
+  onAnswer,
+}: {
+  questions: QuestionnaireQuestion[]
+  onAnswer: (answers: { question: string; answer: string }[]) => void
+}) {
+  return (
+    <Questionnaire
+      defaultItem="q0"
+      items={questions.map((question, index) => ({
+        choices: question.choices.map((choice) => ({ value: choice })),
+        name: `q${index}`,
+        required: true,
+      }))}
+      onSubmit={(event) => {
+        event.preventDefault()
+        const formData = new FormData(event.currentTarget)
+        onAnswer(
+          questions.map((question, index) => ({
+            question: question.question,
+            answer: String(formData.get(`q${index}`) ?? ""),
+          }))
+        )
+      }}
+    >
+      {questions.length > 1 && <QuestionnaireProgress className="-mb-4" />}
+      {questions.map((question, index) => (
+        <QuestionnaireItem key={index} name={`q${index}`} required>
+          <QuestionnaireTitle>{question.question}</QuestionnaireTitle>
+          <QuestionnaireChoices>
+            {question.choices.map((choice) => (
+              <QuestionnaireChoice key={choice} value={choice}>
+                {choice}
+              </QuestionnaireChoice>
+            ))}
+            <QuestionnaireInput
+              aria-label="Another answer"
+              placeholder="Type another answer…"
+            />
+          </QuestionnaireChoices>
+          <QuestionnaireError />
+        </QuestionnaireItem>
+      ))}
+      <QuestionnaireActions>
+        <QuestionnairePrevious />
+        <QuestionnaireNext>Next</QuestionnaireNext>
+        <QuestionnaireSubmit>Answer</QuestionnaireSubmit>
+      </QuestionnaireActions>
+    </Questionnaire>
   )
 }

@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "vercel-connect": {
+      "commit": "22cc52de3fc7bdd9b7eed5b3de9773556ddcc972",
+      "computedHash": "8cad4f13967b1fa4e52c69caca5ecfa3c859db1cabf34bc05f8b041967c10e0d",
+      "skillPath": "skills/vercel-connect/SKILL.md",
+      "source": "vercel/vercel-plugin",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
