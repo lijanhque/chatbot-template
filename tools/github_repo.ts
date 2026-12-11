@@ -33,21 +33,69 @@ export const githubRepo = tool({
         headers: { accept: "application/vnd.github+json" },
         signal,
       })
+
+      const data: unknown = await res.json().catch(() => null)
       if (!res.ok) {
-        return { error: `Could not find repository ${repo}.` }
+        const message =
+          typeof data === "object" &&
+          data !== null &&
+          "message" in data &&
+          typeof data.message === "string"
+            ? data.message
+            : `GitHub returned HTTP ${res.status}.`
+        if (res.status === 404) {
+          return {
+            error: `GitHub could not find public repository ${repo}. Check the owner/name spelling and visibility. ${message}`,
+          }
+        }
+        if (
+          res.status === 403 &&
+          res.headers.get("x-ratelimit-remaining") === "0"
+        ) {
+          return {
+            error: `GitHub's public API rate limit was reached while looking up ${repo}. Try again later.`,
+          }
+        }
+        return {
+          error: `GitHub repository lookup failed for ${repo}: ${message}`,
+        }
       }
-      const data = await res.json()
+
+      if (typeof data !== "object" || data === null) {
+        return { error: `GitHub returned invalid repository data for ${repo}.` }
+      }
+
       return {
-        repo: String(data.full_name ?? repo),
-        description: String(data.description ?? ""),
-        stars: Number(data.stargazers_count ?? 0),
-        forks: Number(data.forks_count ?? 0),
-        openIssues: Number(data.open_issues_count ?? 0),
-        language: String(data.language ?? "Unknown"),
-        url: String(data.html_url ?? `https://github.com/${repo}`),
+        repo: String("full_name" in data ? (data.full_name ?? repo) : repo),
+        description: String(
+          "description" in data ? (data.description ?? "") : ""
+        ),
+        stars: Number(
+          "stargazers_count" in data ? (data.stargazers_count ?? 0) : 0
+        ),
+        forks: Number("forks_count" in data ? (data.forks_count ?? 0) : 0),
+        openIssues: Number(
+          "open_issues_count" in data ? (data.open_issues_count ?? 0) : 0
+        ),
+        language: String(
+          "language" in data ? (data.language ?? "Unknown") : "Unknown"
+        ),
+        url: String(
+          "html_url" in data
+            ? (data.html_url ?? `https://github.com/${repo}`)
+            : `https://github.com/${repo}`
+        ),
       }
-    } catch {
-      return { error: `Could not reach GitHub for ${repo}.` }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.name === "TimeoutError"
+            ? "The request timed out."
+            : error.message
+          : "Unknown network error."
+      return {
+        error: `Could not complete the GitHub lookup for ${repo}: ${message}`,
+      }
     }
   },
 })

@@ -6,21 +6,41 @@ import { Chat } from "@/components/chat"
 import { ensureAccountRecords, getAccountUsage } from "@/lib/account"
 import { listConversations } from "@/lib/chat-store"
 import { getFreshPromptSuggestions } from "@/lib/prompt-suggestions"
+import { isParallelConfigured } from "@/lib/parallel"
+import { isCodeExecutionConfigured } from "@/lib/code-execution"
 import { getSession } from "@/lib/session"
 
 export const metadata: Metadata = {
   title: "Vertix",
-  description:
-    "Chat with AI using Vertix.",
+  description: "Chat with AI using Vertix.",
 }
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
   const session = await getSession(await headers())
   const suggestions = getFreshPromptSuggestions()
-
+  const parallelSearchConfigured = isParallelConfigured()
+  const codeExecutionConfigured = isCodeExecutionConfigured()
+  const query = await searchParams
+  const githubConnectionResult =
+    query.integration === "github"
+      ? typeof query.integrationError === "string"
+        ? query.integrationError
+        : "connected"
+      : null
   if (!session) {
     return (
-      <Chat models={MODELS} user={null} initialSuggestions={suggestions} />
+      <Chat
+        models={MODELS}
+        user={null}
+        initialSuggestions={suggestions}
+        githubConnectionResult={githubConnectionResult}
+        parallelSearchConfigured={parallelSearchConfigured}
+        codeExecutionConfigured={codeExecutionConfigured}
+      />
     )
   }
 
@@ -34,6 +54,9 @@ export default async function Page() {
     <Chat
       models={MODELS}
       initialSuggestions={suggestions}
+      githubConnectionResult={githubConnectionResult}
+      parallelSearchConfigured={parallelSearchConfigured}
+      codeExecutionConfigured={codeExecutionConfigured}
       user={{
         id: session.user.id,
         name: session.user.name,

@@ -264,9 +264,37 @@ export const mcpIntegrations = pgTable(
   (table) => [index("mcp_integrations_user_id_idx").on(table.userId)]
 )
 
+export const githubInstallations = pgTable(
+  "github_installations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    installationId: text("installation_id").notNull(),
+    accountLogin: text("account_login").notNull(),
+    accountType: text("account_type").notNull(),
+    repositorySelection: text("repository_selection").notNull(),
+    connectedAt: timestamp("connected_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("github_installations_user_id_idx").on(table.userId),
+    uniqueIndex("github_installations_user_installation_idx").on(
+      table.userId,
+      table.installationId
+    ),
+  ]
+)
+
 export const userRelations = relations(user, ({ many, one }) => ({
   account: many(account),
   conversations: many(conversations),
+  githubInstallations: many(githubInstallations),
   mcpIntegrations: many(mcpIntegrations),
   profile: one(profiles),
   sessions: many(session),
@@ -274,13 +302,16 @@ export const userRelations = relations(user, ({ many, one }) => ({
   tokenUsage: many(tokenUsage),
 }))
 
-export const conversationRelations = relations(conversations, ({ many, one }) => ({
-  messages: many(messages),
-  user: one(user, {
-    fields: [conversations.userId],
-    references: [user.id],
-  }),
-}))
+export const conversationRelations = relations(
+  conversations,
+  ({ many, one }) => ({
+    messages: many(messages),
+    user: one(user, {
+      fields: [conversations.userId],
+      references: [user.id],
+    }),
+  })
+)
 
 export const messageRelations = relations(messages, ({ one }) => ({
   conversation: one(conversations, {

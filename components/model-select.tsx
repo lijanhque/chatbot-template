@@ -34,8 +34,12 @@ export function ModelSelect({
         if (typeof next === "string") onValueChange(next)
       }}
     >
-      <SelectTrigger aria-label="Model" className="bg-background">
-        <SelectValue />
+      <SelectTrigger
+        aria-label="Model"
+        title={models.find((model) => model.id === value)?.name}
+        className="min-w-0 max-w-[min(12rem,40vw)] flex-1 bg-background sm:flex-none sm:max-w-52"
+      >
+        <SelectValue className="min-w-0 truncate" />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false}>
         <SelectGroup>
