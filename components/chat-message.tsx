@@ -17,6 +17,7 @@ import { TextPart } from "@/components/parts/text-part"
 import { WebSearchPart } from "@/components/parts/web-search-part"
 import {
   Attachment,
+  AttachmentAction,
   AttachmentContent,
   AttachmentGroup,
   AttachmentMedia,
@@ -25,8 +26,7 @@ import {
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent } from "@/components/ui/message"
 import { Trace } from "@/components/ui/trace"
-import { FileIcon } from "lucide-react"
-import Image from "next/image"
+import { ExternalLinkIcon, FileIcon } from "lucide-react"
 
 type StepPart = Extract<
   ChatMessagePart,
@@ -72,31 +72,69 @@ export function ChatMessage({
             <AttachmentGroup className="justify-end">
               {files.map((file, index) => {
                 const isImage = file.mediaType.startsWith("image/")
+                const filename = file.filename ?? "Attached file"
+                const key = `${filename}-${index}`
+
+                // Preview the stored blob image and link to the full file.
+                if (isImage) {
+                  return (
+                    <Attachment
+                      key={key}
+                      orientation="vertical"
+                      className="max-w-56"
+                    >
+                      <AttachmentMedia variant="image">
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open ${filename}`}
+                          className="block h-full w-full"
+                        >
+                          {/* Blob URLs render reliably with a plain img tag. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={file.url}
+                            alt={filename}
+                            className="h-full w-full object-cover"
+                          />
+                        </a>
+                      </AttachmentMedia>
+                      <AttachmentContent>
+                        <AttachmentTitle>{filename}</AttachmentTitle>
+                      </AttachmentContent>
+                    </Attachment>
+                  )
+                }
+
                 return (
-                  <Attachment
-                    key={`${file.filename ?? file.mediaType}-${index}`}
-                    size="sm"
-                    className="max-w-56"
-                  >
-                    <AttachmentMedia variant={isImage ? "image" : "icon"}>
-                      {isImage ? (
-                        <Image
-                          src={file.url}
-                          alt={file.filename ?? "Uploaded image"}
-                          width={40}
-                          height={40}
-                          unoptimized
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <FileIcon aria-hidden="true" />
-                      )}
+                  <Attachment key={key} size="sm" className="max-w-56">
+                    <AttachmentMedia variant="icon">
+                      <FileIcon aria-hidden="true" />
                     </AttachmentMedia>
                     <AttachmentContent>
-                      <AttachmentTitle>
-                        {file.filename ?? "Attached file"}
-                      </AttachmentTitle>
+                      <a
+                        href={file.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block min-w-0 hover:underline"
+                      >
+                        <AttachmentTitle>{filename}</AttachmentTitle>
+                      </a>
                     </AttachmentContent>
+                    <AttachmentAction
+                      render={
+                        <a
+                          href={file.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        />
+                      }
+                      nativeButton={false}
+                      aria-label={`Open ${filename}`}
+                    >
+                      <ExternalLinkIcon />
+                    </AttachmentAction>
                   </Attachment>
                 )
               })}

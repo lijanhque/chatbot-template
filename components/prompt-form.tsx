@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
   ArrowUpIcon,
@@ -21,7 +20,6 @@ import {
   XIcon,
 } from "lucide-react"
 import type { FileUIPart } from "ai"
-import { upload } from "@vercel/blob/client"
 import { Dialog } from "@base-ui/react/dialog"
 import {
   siDiscord,
@@ -248,6 +246,17 @@ function getGitHubConnectionError(result: string) {
     : "GitHub connection could not be completed."
 }
 
+type PendingAttachment = {
+  id: string
+  filename: string
+  mediaType: string
+  // Local blob: URL for instant image preview while uploading.
+  previewUrl: string | null
+  // Vercel Blob URL returned by /api/upload once the upload finishes.
+  url: string | null
+  status: "uploading" | "done"
+}
+
 export function PromptForm({
   models,
   model,
@@ -293,9 +302,24 @@ export function PromptForm({
 }) {
   const router = useRouter()
   const [input, setInput] = React.useState("")
-  const [files, setFiles] = React.useState<FileUIPart[]>([])
+  const [pendingFiles, setPendingFiles] = React.useState<PendingAttachment[]>(
+    []
+  )
   const [fileError, setFileError] = React.useState("")
-  const [isUploading, setIsUploading] = React.useState(false)
+  const pendingFilesRef = React.useRef<PendingAttachment[]>([])
+  const isUploading = pendingFiles.some((file) => file.status === "uploading")
+  const completedFiles: FileUIPart[] = pendingFiles.flatMap((file) =>
+    file.status === "done" && file.url
+      ? [
+          {
+            type: "file" as const,
+            url: file.url,
+            mediaType: file.mediaType,
+            filename: file.filename,
+          },
+        ]
+      : []
+  )
   const [selectedPluginIds, setSelectedPluginIds] = React.useState<PluginId[]>(
     []
   )
@@ -321,6 +345,20 @@ export function PromptForm({
       : ""
   )
   const fileInputRef = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => {
+    pendingFilesRef.current = pendingFiles
+  }, [pendingFiles])
+
+  // Revoke local preview URLs when the form unmounts.
+  React.useEffect(
+    () => () => {
+      for (const file of pendingFilesRef.current) {
+        if (file.previewUrl) URL.revokeObjectURL(file.previewUrl)
+      }
+    },
+    []
+  )
 
   React.useEffect(() => {
     if (!isPluginDialogOpen || !userId) return
@@ -375,7 +413,9 @@ export function PromptForm({
     event?.preventDefault()
     const text = input.trim()
     if (
-      (!text && files.length === 0 && selectedPluginIds.length === 0) ||
+      (!text &&
+        completedFiles.length === 0 &&
+        selectedPluginIds.length === 0) ||
       isBusy ||
       isUploading
     )
@@ -385,13 +425,16 @@ export function PromptForm({
 
     onSubmit(
       submittedText,
-      files,
+      completedFiles,
       selectedPluginIds,
       parallelSearchEnabled,
       codeExecutionEnabled
     )
     setInput("")
-    setFiles([])
+    for (const file of pendingFiles) {
+      if (file.previewUrl) URL.revokeObjectURL(file.previewUrl)
+    }
+    setPendingFiles([])
     setFileError("")
   }
 
@@ -475,9 +518,71 @@ export function PromptForm({
     (integration) => integration.id === selectedIntegrationId
   )
 
-  async function handleFilesChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function removePendingAttachment(id: string) {
+    const target = pendingFilesRef.current.find((file) => file.id === id)
+    if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl)
+    setPendingFiles((current) => current.filter((file) => file.id !== id))
+  }
+
+  async function uploadPendingAttachment(entry: {
+    id: string
+    file: File
+    previewUrl: string | null
+  }) {
+    const { id, file, previewUrl } = entry
+    try {
+      // Upload through our own API route instead of a direct browser PUT to
+      // Vercel Blob, which is blocked by CORS in some environments. The
+      // route stores the file server-side and returns its public blob URL.
+      const formData = new FormData()
+      formData.append("file", file)
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      })
+      const result: unknown = await response.json().catch(() => null)
+      const url = isRecord(result) ? result.url : undefined
+      if (!response.ok || typeof url !== "string") {
+        const message =
+          isRecord(result) && typeof result.error === "string"
+            ? result.error
+            : `Unable to upload ${file.name}.`
+        throw new Error(message)
+      }
+
+      setPendingFiles((current) =>
+        current.map((pending) =>
+          pending.id === id
+            ? {
+                ...pending,
+                status: "done" as const,
+                url,
+                mediaType:
+                  isRecord(result) &&
+                  typeof result.contentType === "string" &&
+                  result.contentType
+                    ? result.contentType
+                    : pending.mediaType,
+              }
+            : pending
+        )
+      )
+    } catch (error) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+      setPendingFiles((current) =>
+        current.filter((pending) => pending.id !== id)
+      )
+      setFileError(
+        error instanceof Error
+          ? error.message
+          : `Unable to upload ${file.name}.`
+      )
+    }
+  }
+
+  function handleFilesChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedFiles = Array.from(event.currentTarget.files ?? [])
-    if (!selectedFiles?.length) return
+    if (selectedFiles.length === 0) return
 
     event.currentTarget.value = ""
     if (!userId) {
@@ -486,87 +591,63 @@ export function PromptForm({
     }
 
     setFileError("")
-    setIsUploading(true)
-    const results = await Promise.all(
-      selectedFiles.map(async (file) => {
-        try {
-          const safeFilename = file.name.replace(/[^a-zA-Z0-9._-]/g, "_")
-          const blob = await upload(
-            `${userId}/${crypto.randomUUID()}-${safeFilename || "upload"}`,
-            file,
-            {
-              access: "public",
-              handleUploadUrl: "/api/upload",
-              clientPayload: userId,
-              contentType: file.type || undefined,
-              multipart: file.size > 5 * 1024 * 1024,
-            }
-          )
-
-          return {
-            part: {
-              type: "file" as const,
-              url: blob.url,
-              mediaType:
-                blob.contentType || file.type || "application/octet-stream",
-              filename: file.name,
-            },
-          }
-        } catch (error) {
-          return {
-            error:
-              error instanceof Error
-                ? error.message
-                : `Unable to upload ${file.name}.`,
-          }
-        }
-      })
-    )
-
-    const uploadedFiles: FileUIPart[] = []
-    const uploadErrors: string[] = []
-    for (const result of results) {
-      if ("part" in result && result.part) {
-        uploadedFiles.push(result.part)
-      } else if ("error" in result) {
-        uploadErrors.push(result.error)
+    // Show the attachments immediately with a local preview, then swap each
+    // one to its Vercel Blob URL once the upload completes.
+    const entries = selectedFiles.map((file) => {
+      const previewUrl = file.type.startsWith("image/")
+        ? URL.createObjectURL(file)
+        : null
+      const attachment: PendingAttachment = {
+        id: crypto.randomUUID(),
+        filename: file.name,
+        mediaType: file.type || "application/octet-stream",
+        previewUrl,
+        url: null,
+        status: "uploading",
       }
-    }
-
-    if (uploadedFiles.length > 0) {
-      setFiles((currentFiles) => [...currentFiles, ...uploadedFiles])
-    }
-    if (uploadErrors.length > 0) {
-      setFileError(
-        uploadErrors.length === 1
-          ? uploadErrors[0]
-          : `${uploadErrors.length} files could not be uploaded.`
+      return { attachment, file, previewUrl }
+    })
+    setPendingFiles((current) => [
+      ...current,
+      ...entries.map((entry) => entry.attachment),
+    ])
+    void Promise.all(
+      entries.map((entry) =>
+        uploadPendingAttachment({
+          id: entry.attachment.id,
+          file: entry.file,
+          previewUrl: entry.previewUrl,
+        })
       )
-    }
-    setIsUploading(false)
+    )
   }
 
   return (
     <form onSubmit={handleSubmit}>
       <InputGroup>
-        {files.length > 0 && (
+        {pendingFiles.length > 0 && (
           <AttachmentGroup className="w-full flex-wrap px-2.5 pt-2">
-            {files.map((file, index) => {
-              const isImage = file.mediaType.startsWith("image/")
+            {pendingFiles.map((attachment) => {
+              const isImage = attachment.mediaType.startsWith("image/")
+              // Local preview while uploading, Vercel Blob URL afterwards.
+              const src = attachment.url ?? attachment.previewUrl
               return (
                 <Attachment
-                  key={`${file.filename ?? file.mediaType}-${index}`}
+                  key={attachment.id}
+                  state={
+                    attachment.status === "uploading" ? "uploading" : "done"
+                  }
                   size="sm"
                   className="max-w-56"
                 >
-                  <AttachmentMedia variant={isImage ? "image" : "icon"}>
-                    {isImage ? (
-                      <Image
-                        src={file.url}
-                        alt={file.filename ?? "Selected image"}
-                        width={40}
-                        height={40}
-                        unoptimized
+                  <AttachmentMedia variant={isImage && src ? "image" : "icon"}>
+                    {isImage && src ? (
+                      // Blob URLs are not covered by next.config remotePatterns
+                      // validation in all cases, so use a plain img element.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={src}
+                        alt={attachment.filename}
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -574,20 +655,12 @@ export function PromptForm({
                     )}
                   </AttachmentMedia>
                   <AttachmentContent>
-                    <AttachmentTitle>
-                      {file.filename ?? "Attached file"}
-                    </AttachmentTitle>
+                    <AttachmentTitle>{attachment.filename}</AttachmentTitle>
                   </AttachmentContent>
                   <AttachmentAction
                     type="button"
-                    aria-label={`Remove ${file.filename ?? "attached file"}`}
-                    onClick={() =>
-                      setFiles((currentFiles) =>
-                        currentFiles.filter(
-                          (_, fileIndex) => fileIndex !== index
-                        )
-                      )
-                    }
+                    aria-label={`Remove ${attachment.filename}`}
+                    onClick={() => removePendingAttachment(attachment.id)}
                   >
                     <XIcon />
                   </AttachmentAction>
@@ -755,7 +828,7 @@ export function PromptForm({
               disabled={
                 isUploading ||
                 (!input.trim() &&
-                  files.length === 0 &&
+                  completedFiles.length === 0 &&
                   selectedPluginIds.length === 0)
               }
             >
