@@ -26,7 +26,7 @@ import {
   X,
 } from "lucide-react"
 
-import { type GatewayModel } from "@/lib/models"
+import { AGENT_MODEL_ID, type GatewayModel } from "@/lib/models"
 import {
   getFreshPromptSuggestions,
   type PromptSuggestion,
@@ -72,7 +72,7 @@ type ChatUser = {
 
 type ChatUsage = {
   tokensUsed: number
-  monthlyTokenLimit: number
+  dailyTokenLimit: number
   conversationsStartedToday: number
   dailyConversationLimit: number
 }
@@ -86,6 +86,7 @@ export function Chat({
   githubConnectionResult,
   parallelSearchConfigured = false,
   codeExecutionConfigured = false,
+  agentModeConfigured = false,
 }: {
   models: GatewayModel[]
   user: ChatUser | null
@@ -95,6 +96,7 @@ export function Chat({
   githubConnectionResult?: string | null
   parallelSearchConfigured?: boolean
   codeExecutionConfigured?: boolean
+  agentModeConfigured?: boolean
 }) {
   const router = useRouter()
   const [model, setModel] = React.useState(models[0]?.id ?? "")
@@ -107,12 +109,12 @@ export function Chat({
   const [activeConversationId, setActiveConversationId] = React.useState<
     string | null
   >(null)
-  const [activePluginIds, setActivePluginIds] = React.useState<
-    PluginId[]
-  >([])
+  const [activePluginIds, setActivePluginIds] = React.useState<PluginId[]>([])
   const [parallelSearchEnabled, setParallelSearchEnabled] =
     React.useState(false)
   const [codeExecutionEnabled, setCodeExecutionEnabled] = React.useState(false)
+  const [agentModeEnabled, setAgentModeEnabled] = React.useState(false)
+  const [canvasEnabled, setCanvasEnabled] = React.useState(false)
   const conversations = initialConversations
   const usage = initialUsage
   const [conversationError, setConversationError] = React.useState("")
@@ -144,11 +146,13 @@ export function Chat({
       approved,
       options: {
         body: {
-          model: resolvedModel,
+          model: effectiveModel,
+          agentMode: agentModeEnabled,
           conversationId: activeConversationId,
           pluginIds: activePluginIds,
           parallelSearchEnabled,
           codeExecutionEnabled,
+          canvasEnabled,
         },
       },
     })
@@ -157,6 +161,7 @@ export function Chat({
   const resolvedModel = models.some((m) => m.id === model)
     ? model
     : (models[0]?.id ?? "")
+  const effectiveModel = agentModeEnabled ? AGENT_MODEL_ID : resolvedModel
 
   const isBusy = status === "submitted" || status === "streaming"
 
@@ -178,7 +183,9 @@ export function Chat({
     askUserFirst = false,
     pluginIds = activePluginIds,
     useParallelSearch = parallelSearchEnabled,
-    useCodeExecution = codeExecutionEnabled
+    useCodeExecution = codeExecutionEnabled,
+    useAgentMode = agentModeEnabled,
+    useCanvas = canvasEnabled
   ) {
     if (!user) {
       router.push("/login")
@@ -193,11 +200,13 @@ export function Chat({
       { text, files },
       {
         body: {
-          model: resolvedModel,
+          model: useAgentMode ? AGENT_MODEL_ID : resolvedModel,
+          agentMode: useAgentMode,
           conversationId,
           pluginIds,
           parallelSearchEnabled: useParallelSearch,
           codeExecutionEnabled: useCodeExecution,
+          canvasEnabled: useCanvas,
           ...(askUserFirst ? { askUserFirst: true } : {}),
         },
       }
@@ -217,11 +226,13 @@ export function Chat({
       },
       {
         body: {
-          model: resolvedModel,
+          model: effectiveModel,
+          agentMode: agentModeEnabled,
           conversationId: activeConversationId,
           pluginIds: activePluginIds,
           parallelSearchEnabled,
           codeExecutionEnabled,
+          canvasEnabled,
         },
       }
     )
@@ -495,18 +506,18 @@ export function Chat({
                 </div>
                 <span className="text-xs text-muted-foreground">
                   {formatNumber(usage.tokensUsed)} /{" "}
-                  {formatNumber(usage.monthlyTokenLimit)}
+                  {formatNumber(usage.dailyTokenLimit)}
                 </span>
               </div>
               <div
                 className="mb-3 h-1.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
-                aria-label="Monthly tokens used"
+                aria-label="Daily tokens used"
                 aria-valuemin={0}
-                aria-valuemax={usage.monthlyTokenLimit}
+                aria-valuemax={usage.dailyTokenLimit}
                 aria-valuenow={Math.min(
                   usage.tokensUsed,
-                  usage.monthlyTokenLimit
+                  usage.dailyTokenLimit
                 )}
               >
                 <div
@@ -514,16 +525,16 @@ export function Chat({
                   style={{
                     width: `${Math.min(
                       100,
-                      (usage.tokensUsed / usage.monthlyTokenLimit) * 100
+                      (usage.tokensUsed / usage.dailyTokenLimit) * 100
                     )}%`,
                   }}
                 />
               </div>
               <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
                 {formatNumber(
-                  Math.max(0, usage.monthlyTokenLimit - usage.tokensUsed)
+                  Math.max(0, usage.dailyTokenLimit - usage.tokensUsed)
                 )}{" "}
-                tokens remaining this month
+                tokens remaining today
               </p>
               <p className="text-xs text-muted-foreground">
                 {formatNumber(usage.conversationsStartedToday)} /{" "}
@@ -676,7 +687,7 @@ export function Chat({
             <MessageScrollerProvider autoScroll>
               <MessageScroller className="flex-1">
                 <MessageScrollerViewport>
-                  <MessageScrollerContent className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-6">
+                  <MessageScrollerContent className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6 sm:px-6">
                     {messages.map((message) => (
                       <MessageScrollerItem
                         key={message.id}
@@ -694,11 +705,13 @@ export function Chat({
                                   regenerate({
                                     messageId: message.id,
                                     body: {
-                                      model: resolvedModel,
+                                      model: effectiveModel,
+                                      agentMode: agentModeEnabled,
                                       conversationId: activeConversationId,
                                       pluginIds: activePluginIds,
                                       parallelSearchEnabled,
                                       codeExecutionEnabled,
+                                      canvasEnabled,
                                     },
                                   })
                               : undefined
@@ -733,11 +746,13 @@ export function Chat({
                           output: answer,
                           options: {
                             body: {
-                              model: resolvedModel,
+                              model: effectiveModel,
+                              agentMode: agentModeEnabled,
                               conversationId: activeConversationId,
                               pluginIds: activePluginIds,
                               parallelSearchEnabled,
                               codeExecutionEnabled,
+                              canvasEnabled,
                             },
                           },
                         })
@@ -761,7 +776,7 @@ export function Chat({
             )}
             <PromptForm
               models={models}
-              model={resolvedModel}
+              model={effectiveModel}
               onModelChange={setModel}
               isBusy={isBusy}
               userId={user?.id ?? null}
@@ -771,6 +786,11 @@ export function Chat({
               parallelSearchConfigured={parallelSearchConfigured}
               codeExecutionEnabled={codeExecutionEnabled}
               codeExecutionConfigured={codeExecutionConfigured}
+              agentModeEnabled={agentModeEnabled}
+              agentModeConfigured={agentModeConfigured}
+              onAgentModeEnabledChange={setAgentModeEnabled}
+              canvasEnabled={canvasEnabled}
+              onCanvasEnabledChange={setCanvasEnabled}
               onCodeExecutionEnabledChange={setCodeExecutionEnabled}
               onParallelSearchEnabledChange={setParallelSearchEnabled}
               isPluginDialogOpen={isPluginDialogOpen}
@@ -780,7 +800,9 @@ export function Chat({
                 files,
                 pluginIds,
                 useParallelSearch,
-                useCodeExecution
+                useCodeExecution,
+                useAgentMode,
+                useCanvas
               ) =>
                 sendPrompt(
                   text,
@@ -788,7 +810,9 @@ export function Chat({
                   false,
                   pluginIds,
                   useParallelSearch,
-                  useCodeExecution
+                  useCodeExecution,
+                  useAgentMode,
+                  useCanvas
                 )
               }
               onStop={() => stop()}

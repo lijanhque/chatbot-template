@@ -8,6 +8,7 @@ import { listConversations } from "@/lib/chat-store"
 import { getFreshPromptSuggestions } from "@/lib/prompt-suggestions"
 import { isParallelConfigured } from "@/lib/parallel"
 import { isCodeExecutionConfigured } from "@/lib/code-execution"
+import { isAgentModeConfigured } from "@/lib/vertex"
 import { getSession } from "@/lib/session"
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default async function Page({
   const suggestions = getFreshPromptSuggestions()
   const parallelSearchConfigured = isParallelConfigured()
   const codeExecutionConfigured = isCodeExecutionConfigured()
+  const agentModeConfigured = isAgentModeConfigured()
   const query = await searchParams
   const githubConnectionResult =
     query.integration === "github"
@@ -40,6 +42,7 @@ export default async function Page({
         githubConnectionResult={githubConnectionResult}
         parallelSearchConfigured={parallelSearchConfigured}
         codeExecutionConfigured={codeExecutionConfigured}
+        agentModeConfigured={agentModeConfigured}
       />
     )
   }
@@ -57,6 +60,7 @@ export default async function Page({
       githubConnectionResult={githubConnectionResult}
       parallelSearchConfigured={parallelSearchConfigured}
       codeExecutionConfigured={codeExecutionConfigured}
+      agentModeConfigured={agentModeConfigured}
       user={{
         id: session.user.id,
         name: session.user.name,

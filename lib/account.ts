@@ -12,7 +12,7 @@ import {
 
 export const FREE_TIER = {
   plan: "free",
-  monthlyTokenLimit: 500_000,
+  dailyTokenLimit: 1_000_000,
   dailyConversationLimit: 1_000,
 } as const
 
@@ -49,7 +49,10 @@ export async function ensureAccountRecords(userId: string) {
 }
 
 export async function getAccountUsage(userId: string) {
-  const [periodStart, dayStart] = [getUtcMonthStart(), getUtcDayStart()]
+  // Token usage is bucketed by UTC day (periodStart = YYYY-MM-DD) in the
+  // same token_usage table; legacy monthly rows (YYYY-MM-01) are ignored.
+  const periodStart = getUtcDayStart()
+  const dayStart = periodStart
   const [usage, dailyConversations] = await Promise.all([
     db
       .select({ tokensUsed: tokenUsage.tokensUsed })
@@ -76,7 +79,7 @@ export async function getAccountUsage(userId: string) {
 
   return {
     tokensUsed: usage[0]?.tokensUsed ?? 0,
-    monthlyTokenLimit: FREE_TIER.monthlyTokenLimit,
+    dailyTokenLimit: FREE_TIER.dailyTokenLimit,
     conversationsStartedToday: dailyConversations[0]?.count ?? 0,
     dailyConversationLimit: FREE_TIER.dailyConversationLimit,
   }
@@ -87,7 +90,7 @@ export async function reserveTokenBudget(
   estimatedInputTokens: number,
   maxOutputTokens: number
 ) {
-  const periodStart = getUtcMonthStart()
+  const periodStart = getUtcDayStart()
   const currentUsage = await db
     .select({
       tokensUsed: tokenUsage.tokensUsed,
@@ -104,7 +107,7 @@ export async function reserveTokenBudget(
 
   const used = currentUsage[0]?.tokensUsed ?? 0
   const reserved = currentUsage[0]?.reservedTokens ?? 0
-  const remaining = FREE_TIER.monthlyTokenLimit - used - reserved
+  const remaining = FREE_TIER.dailyTokenLimit - used - reserved
   const outputBudget = Math.min(maxOutputTokens, remaining - estimatedInputTokens)
 
   if (outputBudget < 1) return null
@@ -123,7 +126,7 @@ export async function reserveTokenBudget(
         reservedTokens: sql`${tokenUsage.reservedTokens} + ${reservation}`,
         updatedAt: new Date(),
       },
-      setWhere: sql`${tokenUsage.tokensUsed} + ${tokenUsage.reservedTokens} + ${reservation} <= ${FREE_TIER.monthlyTokenLimit}`,
+      setWhere: sql`${tokenUsage.tokensUsed} + ${tokenUsage.reservedTokens} + ${reservation} <= ${FREE_TIER.dailyTokenLimit}`,
     })
     .returning({ userId: tokenUsage.userId })
 
