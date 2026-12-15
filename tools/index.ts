@@ -1,10 +1,20 @@
 import { type InferUITools, type UIDataTypes, type UIMessage } from "ai"
 
 import { askUser } from "./ask_user"
+import { createCanvas } from "./canvas"
+import {
+  createReactCanvasTool,
+  type CreateReactCanvasTool,
+} from "./react-canvas"
+import { extractDocument } from "./extract_document"
 import { githubRepo } from "./github_repo"
 import { createGitHubIssuesTool } from "./github_issues"
 import { createGitHubPullRequestsTool } from "./github_pull_requests"
 import { createGitHubRepositoryTool } from "./github_repository"
+import { createGenerateFileTool } from "./generate_file"
+import { presentReport } from "./present_report"
+import { createResearchTool } from "./research"
+import { getSupermemoryTools } from "./supermemory"
 import { getWebSearch } from "./web_search"
 import { getParallelTools } from "@/lib/parallel"
 import { getCodeExecutionTool } from "@/lib/code-execution"
@@ -18,6 +28,14 @@ type ChatTools = typeof baseTools & {
   github_issues: ReturnType<typeof createGitHubIssuesTool>
   github_pull_requests: ReturnType<typeof createGitHubPullRequestsTool>
   github_repository: ReturnType<typeof createGitHubRepositoryTool>
+  research: ReturnType<typeof createResearchTool>
+  searchMemories: ReturnType<typeof getSupermemoryTools>["searchMemories"]
+  addMemory: ReturnType<typeof getSupermemoryTools>["addMemory"]
+  extract_document: typeof extractDocument
+  generate_file: ReturnType<typeof createGenerateFileTool>
+  create_canvas: typeof createCanvas
+  create_react_canvas: CreateReactCanvasTool
+  present_report: typeof presentReport
 } & {
   web_search: NonNullable<ReturnType<typeof getWebSearch>>
   parallel_search: ReturnType<typeof getParallelTools>["parallel_search"]
@@ -34,17 +52,34 @@ export const githubPluginIds = [
 export const pluginIds = githubPluginIds
 
 export type PluginId =
-  | "github-issues"
-  | "github-pull-requests"
-  | "github-repositories"
+  "github-issues" | "github-pull-requests" | "github-repositories"
 
-export function getTools(modelId: string, userId: string) {
+export function getTools(
+  modelId: string,
+  userId: string,
+  options?: {
+    codeExecutionEnabled?: boolean
+    onAgentUsage?: (tokens: number) => void
+  }
+) {
   const webSearch = getWebSearch(modelId)
   return {
     ...baseTools,
     github_issues: createGitHubIssuesTool(userId),
     github_pull_requests: createGitHubPullRequestsTool(userId),
     github_repository: createGitHubRepositoryTool(userId),
+    research: createResearchTool({
+      userId,
+      codeExecutionEnabled: options?.codeExecutionEnabled,
+      onUsage: options?.onAgentUsage,
+    }),
+    ...getSupermemoryTools(userId),
+    extract_document: extractDocument,
+    generate_file: createGenerateFileTool(userId),
+    create_canvas: createCanvas,
+    // Fresh instance per request so its one-call guard resets each turn.
+    create_react_canvas: createReactCanvasTool(),
+    present_report: presentReport,
     ...getParallelTools(),
     executeCode: getCodeExecutionTool(),
     ...(webSearch ? { web_search: webSearch } : {}),
@@ -104,4 +139,41 @@ export type GitHubPluginToolPart = Extract<
       | "tool-github_pull_requests"
       | "tool-github_repository"
   }
+>
+
+export type ResearchToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-research" }
+>
+
+export type MemoryToolPart = Extract<
+  ChatMessagePart,
+  {
+    type: "tool-searchMemories" | "tool-addMemory"
+  }
+>
+
+export type ExtractDocumentToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-extract_document" }
+>
+
+export type GenerateFileToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-generate_file" }
+>
+
+export type CanvasToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-create_canvas" }
+>
+
+export type ReactCanvasToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-create_react_canvas" }
+>
+
+export type PresentReportToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-present_report" }
 >

@@ -3,7 +3,9 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import {
+  AppWindowIcon,
   ArrowUpIcon,
+  BotIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -134,13 +136,7 @@ const integrations = [
 ] as const
 
 type IntegrationId =
-  | "github"
-  | "slack"
-  | "notion"
-  | "google-drive"
-  | "jira"
-  | "discord"
-  | "figma"
+  "github" | "slack" | "notion" | "google-drive" | "jira" | "discord" | "figma"
 
 const integrationLogos: Partial<Record<IntegrationId, SimpleIcon>> = {
   github: siGithub,
@@ -271,6 +267,11 @@ export function PromptForm({
   codeExecutionEnabled,
   codeExecutionConfigured,
   onCodeExecutionEnabledChange,
+  agentModeEnabled,
+  agentModeConfigured,
+  onAgentModeEnabledChange,
+  canvasEnabled,
+  onCanvasEnabledChange,
   isPluginDialogOpen,
   onPluginDialogOpenChange,
   onSubmit,
@@ -289,6 +290,11 @@ export function PromptForm({
   codeExecutionEnabled: boolean
   codeExecutionConfigured: boolean
   onCodeExecutionEnabledChange: (enabled: boolean) => void
+  agentModeEnabled: boolean
+  agentModeConfigured: boolean
+  onAgentModeEnabledChange: (enabled: boolean) => void
+  canvasEnabled: boolean
+  onCanvasEnabledChange: (enabled: boolean) => void
   isPluginDialogOpen: boolean
   onPluginDialogOpenChange: (open: boolean) => void
   onSubmit: (
@@ -296,7 +302,9 @@ export function PromptForm({
     files: FileUIPart[],
     pluginIds: PluginId[],
     parallelSearchEnabled: boolean,
-    codeExecutionEnabled: boolean
+    codeExecutionEnabled: boolean,
+    agentMode: boolean,
+    canvasEnabled: boolean
   ) => void
   onStop: () => void
 }) {
@@ -428,7 +436,9 @@ export function PromptForm({
       completedFiles,
       selectedPluginIds,
       parallelSearchEnabled,
-      codeExecutionEnabled
+      codeExecutionEnabled,
+      agentModeEnabled,
+      canvasEnabled
     )
     setInput("")
     for (const file of pendingFiles) {
@@ -711,6 +721,22 @@ export function PromptForm({
             </span>
           </div>
         )}
+        {agentModeEnabled && (
+          <div className="flex w-full items-center gap-2 px-3 pt-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
+              <BotIcon aria-hidden="true" className="size-3.5 text-primary" />
+              Agent mode · Meta Muse
+              <button
+                type="button"
+                aria-label="Disable Agent mode"
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => onAgentModeEnabledChange(false)}
+              >
+                <XIcon aria-hidden="true" className="size-3" />
+              </button>
+            </span>
+          </div>
+        )}
         {codeExecutionEnabled && (
           <div className="flex w-full items-center gap-2 px-3 pt-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
@@ -730,8 +756,33 @@ export function PromptForm({
             </span>
           </div>
         )}
+        {canvasEnabled && (
+          <div className="flex w-full items-center gap-2 px-3 pt-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
+              <AppWindowIcon
+                aria-hidden="true"
+                className="size-3.5 text-primary"
+              />
+              Canvas active
+              <button
+                type="button"
+                aria-label="Disable Canvas mode"
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => onCanvasEnabledChange(false)}
+              >
+                <XIcon aria-hidden="true" className="size-3" />
+              </button>
+            </span>
+          </div>
+        )}
         <InputGroupTextarea
-          placeholder="Send a message…"
+          placeholder={
+            agentModeEnabled
+              ? "Give the agent a research task…"
+              : canvasEnabled
+                ? "Describe the React component to build in Canvas…"
+                : "Send a message…"
+          }
           className="p-3.5"
           value={input}
           onChange={(event) => setInput(event.target.value)}
@@ -762,6 +813,19 @@ export function PromptForm({
               }
             />
             <DropdownMenuContent side="top" className="w-56">
+              <DropdownMenuCheckboxItem
+                checked={agentModeEnabled}
+                disabled={!agentModeConfigured}
+                onCheckedChange={(checked) => onAgentModeEnabledChange(checked)}
+              >
+                <BotIcon aria-hidden="true" />
+                Agent mode
+                {!agentModeConfigured && (
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    Configure key
+                  </span>
+                )}
+              </DropdownMenuCheckboxItem>
               <DropdownMenuItem
                 onClick={() =>
                   userId ? fileInputRef.current?.click() : onRequireAuth()
@@ -800,12 +864,23 @@ export function PromptForm({
                   </span>
                 )}
               </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={canvasEnabled}
+                onCheckedChange={(checked) =>
+                  onCanvasEnabledChange(checked)
+                }
+              >
+                <AppWindowIcon aria-hidden="true" />
+                Canvas
+              </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <ModelSelect
             models={models}
             value={model}
             onValueChange={onModelChange}
+            disabled={agentModeEnabled}
+            disabledTitle="Agent mode uses Meta Muse Ember 1.1"
           />
           {isBusy ? (
             <InputGroupButton
@@ -941,7 +1016,7 @@ export function PromptForm({
                           ? githubInstallations.length > 0
                             ? "Connected"
                             : "Disconnected"
-                            : "Coming soon"}
+                          : "Coming soon"}
                       </p>
                     </div>
                     {selectedIntegration.id === "github" && (

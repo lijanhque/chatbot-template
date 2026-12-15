@@ -1,3 +1,9 @@
+// Silence AI SDK warning logging on both server and client (this module is
+// imported by both). It stops deprecation noise like the `rawInput` field
+// warning on stored output-error tool parts; real stream errors are still
+// logged explicitly in app/api/chat/route.ts.
+;(globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false
+
 // Vertex model aliases. Native provider IDs are resolved in lib/vertex.ts.
 // The first entry is the default model.
 export const MODELS = [
@@ -33,9 +39,19 @@ export const MODELS = [
     name: "OpenRouter NVIDIA Nemotron Nano (Free)",
   },
   { id: "openrouter-liquid-free", name: "OpenRouter LiquidAI LFM3 (Free)" },
+  {
+    id: "openrouter-muse-ember-free",
+    name: "OpenRouter Meta Muse Ember 1.1 (Free)",
+  },
 ]
 
 export const DEFAULT_MODEL = MODELS[0].id
+
+export const AGENT_MODEL_ID = "openrouter-muse-ember-free"
+// The research subagent runs on OpenRouter only (no Groq): it uses the same
+// Meta Muse Ember 1.1 model as the main agent, so Agent mode needs just
+// OPENROUTER_API_KEY.
+export const RESEARCH_SUBAGENT_MODEL_ID = AGENT_MODEL_ID
 
 export interface GatewayModel {
   id: string

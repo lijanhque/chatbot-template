@@ -16,10 +16,14 @@ export function ModelSelect({
   models,
   value,
   onValueChange,
+  disabled = false,
+  disabledTitle,
 }: {
   models: GatewayModel[]
   value: string
   onValueChange: (value: string) => void
+  disabled?: boolean
+  disabledTitle?: string
 }) {
   const items = React.useMemo(
     () => models.map((model) => ({ label: model.name, value: model.id })),
@@ -30,14 +34,19 @@ export function ModelSelect({
     <Select
       items={items}
       value={value}
+      disabled={disabled}
       onValueChange={(next) => {
         if (typeof next === "string") onValueChange(next)
       }}
     >
       <SelectTrigger
         aria-label="Model"
-        title={models.find((model) => model.id === value)?.name}
-        className="min-w-0 max-w-[min(12rem,40vw)] flex-1 bg-background sm:flex-none sm:max-w-52"
+        title={
+          disabled && disabledTitle
+            ? disabledTitle
+            : models.find((model) => model.id === value)?.name
+        }
+        className="max-w-[min(12rem,40vw)] min-w-0 flex-1 bg-background sm:max-w-52 sm:flex-none"
       >
         <SelectValue className="min-w-0 truncate" />
       </SelectTrigger>

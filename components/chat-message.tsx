@@ -11,7 +11,16 @@ import { GithubRepoPart } from "@/components/parts/github-repo-part"
 import { GitHubPluginPart } from "@/components/parts/github-plugin-part"
 import { ReasoningPart } from "@/components/parts/reasoning-part"
 import { ParallelWebPart } from "@/components/parts/parallel-web-part"
+import { ResearchPart } from "@/components/parts/research-part"
+import {
+  CanvasPart,
+  ExtractDocumentPart,
+  GenerateFilePart,
+  MemoryPart,
+  PresentReportPart,
+} from "@/components/parts/agent-tools-part"
 import { CodeExecutionPart } from "@/components/parts/code-execution-part"
+import { ReactCanvasPart } from "@/components/parts/react-canvas-part"
 import { SourcesPart } from "@/components/parts/sources-part"
 import { TextPart } from "@/components/parts/text-part"
 import { WebSearchPart } from "@/components/parts/web-search-part"
@@ -42,6 +51,14 @@ type StepPart = Extract<
       | "tool-github_issues"
       | "tool-github_pull_requests"
       | "tool-github_repository"
+      | "tool-research"
+      | "tool-searchMemories"
+      | "tool-addMemory"
+      | "tool-extract_document"
+      | "tool-generate_file"
+      | "tool-create_canvas"
+      | "tool-create_react_canvas"
+      | "tool-present_report"
   }
 >
 
@@ -124,11 +141,7 @@ export function ChatMessage({
                     </AttachmentContent>
                     <AttachmentAction
                       render={
-                        <a
-                          href={file.url}
-                          target="_blank"
-                          rel="noreferrer"
-                        />
+                        <a href={file.url} target="_blank" rel="noreferrer" />
                       }
                       nativeButton={false}
                       aria-label={`Open ${filename}`}
@@ -224,6 +237,63 @@ export function ChatMessage({
                         onApproval={onGithubApproval}
                       />
                     )
+                  case "tool-research":
+                    return (
+                      <ResearchPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-searchMemories":
+                  case "tool-addMemory":
+                    return (
+                      <MemoryPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-extract_document":
+                    return (
+                      <ExtractDocumentPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-generate_file":
+                    return (
+                      <GenerateFilePart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-create_canvas":
+                    return (
+                      <CanvasPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-create_react_canvas":
+                    return (
+                      <ReactCanvasPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
+                  case "tool-present_report":
+                    return (
+                      <PresentReportPart
+                        key={part.toolCallId}
+                        part={part}
+                        isStreaming={isStreaming}
+                      />
+                    )
                 }
               })}
             </Trace>
@@ -286,7 +356,15 @@ function isStepPart(part: ChatMessagePart): part is StepPart {
     part.type === "tool-executeCode" ||
     part.type === "tool-github_issues" ||
     part.type === "tool-github_pull_requests" ||
-    part.type === "tool-github_repository"
+    part.type === "tool-github_repository" ||
+    part.type === "tool-research" ||
+    part.type === "tool-searchMemories" ||
+    part.type === "tool-addMemory" ||
+    part.type === "tool-extract_document" ||
+    part.type === "tool-generate_file" ||
+    part.type === "tool-create_canvas" ||
+    part.type === "tool-create_react_canvas" ||
+    part.type === "tool-present_report"
   )
 }
 
