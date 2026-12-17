@@ -707,6 +707,15 @@ export function Chat({
               </div>
             </div>
           </div>
+          {user && (
+            <Link
+              href="/extensions"
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Puzzle className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Skills & plugins</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={startNewChat}
