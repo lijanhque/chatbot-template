@@ -62,7 +62,7 @@ async function runCase(
       stopWhen: isStepCount(8),
       maxOutputTokens: modelId.startsWith("openai/")||modelId.startsWith("qwen/") ? 8192 : 16384,
     } as never)
-    let calls: string[] = []
+    const calls: string[] = []
     let codeLen = 0
     let text = ""
     for await (const part of result.fullStream) {

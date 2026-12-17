@@ -1,4 +1,5 @@
 import { type AskUserToolPart } from "@/tools"
+import { MessageCircleQuestionIcon } from "lucide-react"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceCollapsible,
@@ -21,7 +22,7 @@ export function AskUserPart({ part }: { part: AskUserToolPart }) {
       <TraceCollapsibleTrigger>
         <TraceLine>
           <TraceIcon>
-            <StatusIcon />
+            <StatusIcon icon={MessageCircleQuestionIcon} />
           </TraceIcon>
           <TraceTitle>
             Asked {count} {count === 1 ? "question" : "questions"}

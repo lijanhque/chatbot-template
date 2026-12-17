@@ -29,6 +29,27 @@
       "when": 1796663212756,
       "tag": "0003_fuzzy_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797351501330,
+      "tag": "0004_volatile_stryfe",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797355406160,
+      "tag": "0005_typical_vampiro",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797439282586,
+      "tag": "0006_chunky_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

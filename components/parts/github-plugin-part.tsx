@@ -9,6 +9,13 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block"
+import { GitBranchIcon } from "lucide-react"
+import { StatusIcon } from "@/components/status-icon"
+import {
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace"
 import { type GitHubPluginToolPart } from "@/tools"
 
 export function GitHubPluginPart({
@@ -76,11 +83,16 @@ export function GitHubPluginPart({
 
   if (part.state !== "output-available") {
     return (
-      <p className="text-sm text-muted-foreground">
-        {part.state === "approval-responded"
-          ? "Waiting for GitHub…"
-          : "Using GitHub…"}
-      </p>
+      <TraceLine status="running">
+        <TraceIcon>
+          <StatusIcon status="running" icon={GitBranchIcon} />
+        </TraceIcon>
+        <TraceTitle>
+          {part.state === "approval-responded"
+            ? "Waiting for GitHub"
+            : "Using GitHub"}
+        </TraceTitle>
+      </TraceLine>
     )
   }
 

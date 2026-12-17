@@ -16,7 +16,9 @@ import { presentReport } from "./present_report"
 import { createResearchTool } from "./research"
 import { getSupermemoryTools } from "./supermemory"
 import { getWebSearch } from "./web_search"
-import { getParallelTools } from "@/lib/parallel"
+import { createGoogleDocsTool } from "./google_docs"
+import { createGoogleSheetsTool } from "./google_sheets"
+import { getParallelTools, isParallelConfigured } from "@/lib/parallel"
 import { getCodeExecutionTool } from "@/lib/code-execution"
 
 const baseTools = {
@@ -28,6 +30,8 @@ type ChatTools = typeof baseTools & {
   github_issues: ReturnType<typeof createGitHubIssuesTool>
   github_pull_requests: ReturnType<typeof createGitHubPullRequestsTool>
   github_repository: ReturnType<typeof createGitHubRepositoryTool>
+  google_docs: ReturnType<typeof createGoogleDocsTool>
+  google_sheets: ReturnType<typeof createGoogleSheetsTool>
   research: ReturnType<typeof createResearchTool>
   searchMemories: ReturnType<typeof getSupermemoryTools>["searchMemories"]
   addMemory: ReturnType<typeof getSupermemoryTools>["addMemory"]
@@ -37,9 +41,9 @@ type ChatTools = typeof baseTools & {
   create_react_canvas: CreateReactCanvasTool
   present_report: typeof presentReport
 } & {
-  web_search: NonNullable<ReturnType<typeof getWebSearch>>
-  parallel_search: ReturnType<typeof getParallelTools>["parallel_search"]
-  parallel_extract: ReturnType<typeof getParallelTools>["parallel_extract"]
+  web_search?: NonNullable<ReturnType<typeof getWebSearch>>
+  parallel_search?: ReturnType<typeof getParallelTools>["parallel_search"]
+  parallel_extract?: ReturnType<typeof getParallelTools>["parallel_extract"]
   executeCode: ReturnType<typeof getCodeExecutionTool>
 }
 
@@ -49,10 +53,17 @@ export const githubPluginIds = [
   "github-repositories",
 ] as const
 
-export const pluginIds = githubPluginIds
+export const googlePluginIds = ["google-docs", "google-sheets"] as const
 
-export type PluginId =
-  "github-issues" | "github-pull-requests" | "github-repositories"
+export const notionPluginIds = ["notion"] as const
+
+export const pluginIds = [
+  ...githubPluginIds,
+  ...googlePluginIds,
+  ...notionPluginIds,
+] as const
+
+export type PluginId = (typeof pluginIds)[number]
 
 export function getTools(
   modelId: string,
@@ -61,13 +72,16 @@ export function getTools(
     codeExecutionEnabled?: boolean
     onAgentUsage?: (tokens: number) => void
   }
-) {
-  const webSearch = getWebSearch(modelId)
+): ChatTools {
+  const webSearch = getWebSearch()
+  const parallelTools = isParallelConfigured() ? getParallelTools() : {}
   return {
     ...baseTools,
     github_issues: createGitHubIssuesTool(userId),
     github_pull_requests: createGitHubPullRequestsTool(userId),
     github_repository: createGitHubRepositoryTool(userId),
+    google_docs: createGoogleDocsTool(userId),
+    google_sheets: createGoogleSheetsTool(userId),
     research: createResearchTool({
       userId,
       codeExecutionEnabled: options?.codeExecutionEnabled,
@@ -80,7 +94,7 @@ export function getTools(
     // Fresh instance per request so its one-call guard resets each turn.
     create_react_canvas: createReactCanvasTool(),
     present_report: presentReport,
-    ...getParallelTools(),
+    ...parallelTools,
     executeCode: getCodeExecutionTool(),
     ...(webSearch ? { web_search: webSearch } : {}),
   }
@@ -139,6 +153,16 @@ export type GitHubPluginToolPart = Extract<
       | "tool-github_pull_requests"
       | "tool-github_repository"
   }
+>
+
+export type GooglePluginToolPart = Extract<
+  ChatMessagePart,
+  { type: "tool-google_docs" | "tool-google_sheets" }
+>
+
+export type NotionPluginToolPart = Extract<
+  ChatMessagePart,
+  { type: "dynamic-tool" }
 >
 
 export type ResearchToolPart = Extract<

@@ -190,6 +190,57 @@ export const rateLimits = pgTable(
   ]
 )
 
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    memoryMode: text("memory_mode").notNull().default("sources"),
+    pluginIds: jsonb("plugin_ids").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("projects_user_updated_idx").on(table.userId, table.updatedAt),
+  ]
+)
+
+export const projectSources = pgTable(
+  "project_sources",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    url: text("url").notNull(),
+    pathname: text("pathname").notNull(),
+    contentType: text("content_type").notNull(),
+    extractedText: text("extracted_text"),
+    status: text("status").notNull().default("ready"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("project_sources_project_created_idx").on(
+      table.projectId,
+      table.createdAt
+    ),
+    index("project_sources_user_id_idx").on(table.userId),
+  ]
+)
+
 export const conversations = pgTable(
   "conversations",
   {
@@ -197,6 +248,9 @@ export const conversations = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "cascade",
+    }),
     title: text("title").notNull().default("New conversation"),
     model: text("model").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -291,10 +345,50 @@ export const githubInstallations = pgTable(
   ]
 )
 
+export const googleConnections = pgTable("google_connections", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  encryptedRefreshToken: text("encrypted_refresh_token").notNull(),
+  connectedAt: timestamp("connected_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const notionConnections = pgTable("notion_connections", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  encryptedTokens: text("encrypted_tokens"),
+  tokensFingerprint: text("tokens_fingerprint"),
+  encryptedClientInformation: text("encrypted_client_information"),
+  clientInformationDynamicallyRegistered: boolean(
+    "client_information_dynamically_registered"
+  )
+    .notNull()
+    .default(false),
+  encryptedAuthorizationServerInformation: text(
+    "encrypted_authorization_server_information"
+  ),
+  encryptedCodeVerifier: text("encrypted_code_verifier"),
+  oauthState: text("oauth_state"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
 export const userRelations = relations(user, ({ many, one }) => ({
   account: many(account),
   conversations: many(conversations),
+  projects: many(projects),
   githubInstallations: many(githubInstallations),
+  googleConnection: one(googleConnections),
+  notionConnection: one(notionConnections),
   mcpIntegrations: many(mcpIntegrations),
   profile: one(profiles),
   sessions: many(session),
@@ -306,12 +400,36 @@ export const conversationRelations = relations(
   conversations,
   ({ many, one }) => ({
     messages: many(messages),
+    project: one(projects, {
+      fields: [conversations.projectId],
+      references: [projects.id],
+    }),
     user: one(user, {
       fields: [conversations.userId],
       references: [user.id],
     }),
   })
 )
+
+export const projectRelations = relations(projects, ({ many, one }) => ({
+  conversations: many(conversations),
+  sources: many(projectSources),
+  user: one(user, {
+    fields: [projects.userId],
+    references: [user.id],
+  }),
+}))
+
+export const projectSourceRelations = relations(projectSources, ({ one }) => ({
+  project: one(projects, {
+    fields: [projectSources.projectId],
+    references: [projects.id],
+  }),
+  user: one(user, {
+    fields: [projectSources.userId],
+    references: [user.id],
+  }),
+}))
 
 export const messageRelations = relations(messages, ({ one }) => ({
   conversation: one(conversations, {

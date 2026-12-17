@@ -1,11 +1,12 @@
 import "server-only"
 
-import { and, asc, desc, eq, notInArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, notInArray, sql } from "drizzle-orm"
 
 import { db } from "@/db"
 import {
   conversations,
   messages as chatMessages,
+  projects,
   rateLimits,
 } from "@/db/schema"
 import { FREE_TIER, getUtcDayStart } from "@/lib/account"
@@ -27,7 +28,32 @@ export async function listConversations(
       updatedAt: conversations.updatedAt,
     })
     .from(conversations)
-    .where(eq(conversations.userId, userId))
+    .where(
+      and(eq(conversations.userId, userId), isNull(conversations.projectId))
+    )
+    .orderBy(desc(conversations.updatedAt))
+    .limit(100)
+
+  return rows.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
+}
+
+export async function listProjectConversations(
+  userId: string,
+  projectId: string
+): Promise<ConversationSummary[]> {
+  const rows = await db
+    .select({
+      id: conversations.id,
+      title: conversations.title,
+      updatedAt: conversations.updatedAt,
+    })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.userId, userId),
+        eq(conversations.projectId, projectId)
+      )
+    )
     .orderBy(desc(conversations.updatedAt))
     .limit(100)
 
@@ -36,8 +62,12 @@ export async function listConversations(
 
 export async function loadConversation(
   userId: string,
-  conversationId: string
+  conversationId: string,
+  projectId: string | null = null
 ): Promise<ChatUIMessage[] | null> {
+  const projectScope = projectId
+    ? eq(conversations.projectId, projectId)
+    : isNull(conversations.projectId)
   const rows = await db
     .select({
       id: chatMessages.id,
@@ -54,7 +84,8 @@ export async function loadConversation(
     .where(
       and(
         eq(conversations.id, conversationId),
-        eq(conversations.userId, userId)
+        eq(conversations.userId, userId),
+        projectScope
       )
     )
     .orderBy(asc(chatMessages.position))
@@ -65,7 +96,8 @@ export async function loadConversation(
     .where(
       and(
         eq(conversations.id, conversationId),
-        eq(conversations.userId, userId)
+        eq(conversations.userId, userId),
+        projectScope
       )
     )
     .limit(1)
@@ -90,17 +122,29 @@ export async function createConversation(
   userId: string,
   conversationId: string,
   model: string,
-  firstMessages: ChatUIMessage[]
+  firstMessages: ChatUIMessage[],
+  projectId: string | null = null
 ): Promise<"created" | "existing" | "daily-limit" | "forbidden"> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
-      .select({ userId: conversations.userId })
+      .select({ userId: conversations.userId, projectId: conversations.projectId })
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .limit(1)
 
     if (existing) {
-      return existing.userId === userId ? "existing" : "forbidden"
+      return existing.userId === userId && existing.projectId === projectId
+        ? "existing"
+        : "forbidden"
+    }
+
+    if (projectId) {
+      const [project] = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+        .limit(1)
+      if (!project) return "forbidden"
     }
 
     const windowStart = getUtcDayStart()
@@ -129,6 +173,7 @@ export async function createConversation(
       .values({
         id: conversationId,
         userId,
+        projectId,
         model,
         title: getConversationTitle(firstMessages),
       })
@@ -149,12 +194,14 @@ export async function createConversation(
       )
 
     const [owner] = await tx
-      .select({ userId: conversations.userId })
+      .select({ userId: conversations.userId, projectId: conversations.projectId })
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .limit(1)
 
-    return owner?.userId === userId ? "existing" : "forbidden"
+    return owner?.userId === userId && owner.projectId === projectId
+      ? "existing"
+      : "forbidden"
   })
 }
 

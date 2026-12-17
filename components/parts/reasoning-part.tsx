@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { BrainCircuitIcon } from "lucide-react"
 
 import { type ReasoningMessagePart } from "@/tools"
 import { StatusIcon } from "@/components/status-icon"
@@ -30,7 +31,7 @@ export function ReasoningPart({
   const line = (
     <TraceLine status={status}>
       <TraceIcon>
-        <StatusIcon status={status} />
+        <StatusIcon status={status} icon={BrainCircuitIcon} />
       </TraceIcon>
       <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
       {!running && duration !== undefined && (

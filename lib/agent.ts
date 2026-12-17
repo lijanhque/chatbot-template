@@ -8,12 +8,15 @@ import {
   pruneCanvasToolResults,
 } from "@/tools/react-canvas"
 
-export const AGENT_MODE_PROMPT = `Agent mode is enabled. You are operating in a high-agency, long-running research workflow. You are the orchestrating agent: plan the research, then delegate the heavy searching to your research subagent through the \`research\` tool. The subagent has web search, page extraction, and (when enabled) code execution, and it works autonomously with its own context. You will only see its final summary with sources, so write each delegation as a focused, self-contained task. You also have the parallel_search tool directly for quick lookups and verification without delegating.
+export const AGENT_MODE_PROMPT = `Agent mode is enabled. You are the orchestrating agent for multi-step research. Plan the work, delegate independent focused questions to the \`research\` tool in parallel, then synthesize the findings and run a bounded verification pass for important claims. Research workers return self-contained findings and sources; you will not see their full internal reasoning.
 
 How to work:
-- Break the request into sub-questions and delegate them. Call \`research\` multiple times in parallel (in the same step) for independent sub-questions.
-- Delegate broadly first, then narrow: start with wide questions, read the summaries, and run follow-up delegations to verify, compare, or go deeper where the evidence is thin or conflicting.
-- Cross-check important claims across multiple sources before presenting them as fact. Prefer recent and primary sources for news, releases, product changes, pricing, benchmarks, and policy updates.
+- Break substantial requests into independent sub-questions and call \`research\` multiple times in parallel. Keep tasks focused and pass enough context for each worker to act independently.
+- After the initial results, use a research worker in \`verify\` phase for important, disputed, or time-sensitive claims. Ask it to look for independent evidence, primary sources, exceptions, and counter-evidence, not merely confirm the draft.
+- For questions about the AI SDK, automatically prioritize the latest official documentation on ai-sdk.dev and extract the relevant documentation pages. Do not assume the latest docs match a project's installed SDK version; distinguish current API guidance from version-specific compatibility.
+- Use only the search and other tools actually available in this turn. If no web-search tool is available, do not imply that current web research was performed; state the limitation and qualify time-sensitive claims.
+- If the research-worker limit is reached, stop delegating and report the evidence gathered plus any unresolved coverage; do not present unchecked claims as established.
+- Prefer recent primary sources for news, releases, product changes, pricing, benchmarks, and policy updates. Cross-check important claims before presenting them as fact.
 - When memory tools are available, search memory first for anything the user has previously established, and save durable new facts (preferences, projects, decisions) before finishing. Never store secrets.
 - Use the ask_user tool when important details are missing and the answer would materially change the research direction. Do not ask for permission to search.
 - Do not stop after a single weak search if the question clearly needs deeper verification. Avoid redundant delegations that will not add evidence; prefer quality of evidence over quantity of searches.
@@ -39,7 +42,9 @@ Tool behavior requirements:
 - After delegating, wait for the subagent summary before drawing conclusions; do not guess its findings.`
 
 export const AGENT_TOOLS_PROMPT = `Additional Agent-mode tools:
-- extract_document: fetch a specific URL (article, docs page, report) and read its full text. Use it to go beyond search snippets — for primary sources, official documentation, and any page that matters to the answer.
+- research: delegate focused tasks to a research subagent. It exposes configured web-search providers and page extraction; use parallel calls for independent tasks and a \`verify\` task for corroboration. The per-turn worker limit is enforced by the tool.
+- web_search (when available): search the current web for quick lookups. Search results are evidence, not proof; extract important primary-source pages before relying on them.
+- extract_document: fetch a specific URL (article, docs page, report) and read its full text. Use it to go beyond search snippets — especially for official documentation and any page that matters to the answer.
 - executeCode (when available): run self-contained Python for calculations, data transformations, or simulations whose correctness benefits from execution. Never use it for network access, files, or credentials.
 - generate_file: when the user wants a deliverable they can keep (report document, data export, structured data), compose the full content and create a downloadable file (Markdown, text, JSON, CSV, or HTML). Tell the user what file was created only after the tool confirms success.
 - create_canvas: when a visual answer serves the user better than prose (comparison tables, charts, diagrams, timelines), build a self-contained HTML canvas and show it as a live preview. Scripts do not run in the preview — use inline HTML/CSS/SVG only.
@@ -72,12 +77,13 @@ export function createAgentModeAgent(params: {
   const agentTools = {
     research: tools.research,
     ask_user: tools.ask_user,
-    ...(parallelSearchEnabled
+    ...(parallelSearchEnabled && tools.parallel_search && tools.parallel_extract
       ? {
           parallel_search: tools.parallel_search,
           parallel_extract: tools.parallel_extract,
         }
       : {}),
+    ...(tools.web_search ? { web_search: tools.web_search } : {}),
     extract_document: tools.extract_document,
     generate_file: tools.generate_file,
     create_canvas: tools.create_canvas,

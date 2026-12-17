@@ -126,7 +126,7 @@ export type CreateReactCanvasTool = ReturnType<typeof createReactCanvasTool>
  * markdown code block instead of calling the tool.
  */
 export const CANVAS_INTENT_PATTERN =
-  /\b(build|create|design|make|landing page|web ?page|website|web app|widget|component|dashboard|calculator|game|portfolio|quiz|prototype|mockup|interface|timer|todo|shop|store|page|app|ui)\b/i
+  /\b(landing page|web ?page|website|web app|widget|component|dashboard|calculator|game|portfolio|quiz|prototype|mockup|interface|timer|todo|shop|store|page|app|ui|visualization|chart|diagram|interactive demo)\b/i
 
 function modelMessageText(content: unknown): string {
   if (typeof content === "string") return content
