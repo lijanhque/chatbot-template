@@ -295,6 +295,27 @@ export const messages = pgTable(
   ]
 )
 
+export const customSkills = pgTable(
+  "custom_skills",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    instructions: text("instructions").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("custom_skills_user_id_idx").on(table.userId)]
+)
+
 export const mcpIntegrations = pgTable(
   "mcp_integrations",
   {
@@ -390,6 +411,7 @@ export const userRelations = relations(user, ({ many, one }) => ({
   googleConnection: one(googleConnections),
   notionConnection: one(notionConnections),
   mcpIntegrations: many(mcpIntegrations),
+  customSkills: many(customSkills),
   profile: one(profiles),
   sessions: many(session),
   subscriptions: many(subscriptions),

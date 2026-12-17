@@ -22,7 +22,7 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       className={cn(
-        "antialiased",
+        "bg-background antialiased",
         fontMono.variable,
         "font-sans",
         fontSans.variable
