@@ -37,7 +37,6 @@ import { authClient } from "@/lib/auth-client"
 import { ChatMessage } from "@/components/chat-message"
 import { PromptForm } from "@/components/prompt-form"
 import { QuestionCard } from "@/components/question-card"
-import { StatusIcon } from "@/components/status-icon"
 import { Suggestions } from "@/components/suggestions"
 import { ThemeSelect } from "@/components/theme-select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -62,6 +61,27 @@ import type { FileUIPart } from "ai"
 import type { ConversationSummary } from "@/lib/chat-store"
 
 const formatNumber = new Intl.NumberFormat("en-US").format
+const subscribeToHydration = () => () => {}
+const getHydratedSnapshot = () => true
+const getServerHydrationSnapshot = () => false
+
+function VertixGlyph() {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      className="size-5"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M6.5 7.5h5.2L16 20.8l4.3-13.3h5.2L16 27 6.5 7.5Z"
+        fill="currentColor"
+      />
+      <circle cx="25.5" cy="7" r="2" fill="currentColor" />
+      <circle cx="7" cy="24.5" r="1.5" fill="currentColor" opacity=".65" />
+    </svg>
+  )
+}
 
 type ChatUser = {
   id: string
@@ -80,20 +100,30 @@ type ChatUsage = {
 export function Chat({
   models,
   user,
+  projectId,
+  projectName,
+  projectPluginIds = [],
   initialSuggestions,
   initialConversations = [],
   initialUsage = null,
   githubConnectionResult,
+  googleConnectionResult,
+  notionConnectionResult,
   parallelSearchConfigured = false,
   codeExecutionConfigured = false,
   agentModeConfigured = false,
 }: {
   models: GatewayModel[]
   user: ChatUser | null
+  projectId?: string
+  projectName?: string
+  projectPluginIds?: PluginId[]
   initialSuggestions: PromptSuggestion[]
   initialConversations?: ConversationSummary[]
   initialUsage?: ChatUsage | null
   githubConnectionResult?: string | null
+  googleConnectionResult?: string | null
+  notionConnectionResult?: string | null
   parallelSearchConfigured?: boolean
   codeExecutionConfigured?: boolean
   agentModeConfigured?: boolean
@@ -102,14 +132,22 @@ export function Chat({
   const [model, setModel] = React.useState(models[0]?.id ?? "")
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
   const [isPluginDialogOpen, setIsPluginDialogOpen] = React.useState(
-    Boolean(githubConnectionResult)
+    Boolean(
+      githubConnectionResult || googleConnectionResult || notionConnectionResult
+    )
   )
-  const [hasMounted, setHasMounted] = React.useState(false)
+  const hasMounted = React.useSyncExternalStore(
+    subscribeToHydration,
+    getHydratedSnapshot,
+    getServerHydrationSnapshot
+  )
   const [suggestions, setSuggestions] = React.useState(initialSuggestions)
   const [activeConversationId, setActiveConversationId] = React.useState<
     string | null
   >(null)
-  const [activePluginIds, setActivePluginIds] = React.useState<PluginId[]>([])
+  const [activePluginIds, setActivePluginIds] = React.useState<PluginId[]>(
+    projectPluginIds
+  )
   const [parallelSearchEnabled, setParallelSearchEnabled] =
     React.useState(false)
   const [codeExecutionEnabled, setCodeExecutionEnabled] = React.useState(false)
@@ -140,7 +178,7 @@ export function Chat({
     onFinish: () => router.refresh(),
   })
 
-  function respondToGithubApproval(approvalId: string, approved: boolean) {
+  function respondToToolApproval(approvalId: string, approved: boolean) {
     addToolApprovalResponse({
       id: approvalId,
       approved,
@@ -149,6 +187,7 @@ export function Chat({
           model: effectiveModel,
           agentMode: agentModeEnabled,
           conversationId: activeConversationId,
+          ...(projectId ? { projectId } : {}),
           pluginIds: activePluginIds,
           parallelSearchEnabled,
           codeExecutionEnabled,
@@ -165,10 +204,6 @@ export function Chat({
 
   const isBusy = status === "submitted" || status === "streaming"
 
-  React.useEffect(() => {
-    setHasMounted(true)
-  }, [])
-
   const startNewChat = () => {
     setMessages([])
     setSuggestions(getFreshPromptSuggestions())
@@ -177,7 +212,7 @@ export function Chat({
     setSidebarOpen(false)
   }
 
-  function sendPrompt(
+  async function sendPrompt(
     text: string,
     files: FileUIPart[] = [],
     askUserFirst = false,
@@ -194,6 +229,17 @@ export function Chat({
 
     const conversationId = activeConversationId ?? crypto.randomUUID()
     setActiveConversationId(conversationId)
+    if (projectId) {
+      const settingsResponse = await fetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pluginIds }),
+      })
+      if (!settingsResponse.ok) {
+        setConversationError("Unable to save this project's integrations.")
+        return
+      }
+    }
     setActivePluginIds(pluginIds)
     setConversationError("")
     return sendMessage(
@@ -203,6 +249,7 @@ export function Chat({
           model: useAgentMode ? AGENT_MODEL_ID : resolvedModel,
           agentMode: useAgentMode,
           conversationId,
+          ...(projectId ? { projectId } : {}),
           pluginIds,
           parallelSearchEnabled: useParallelSearch,
           codeExecutionEnabled: useCodeExecution,
@@ -229,6 +276,7 @@ export function Chat({
           model: effectiveModel,
           agentMode: agentModeEnabled,
           conversationId: activeConversationId,
+          ...(projectId ? { projectId } : {}),
           pluginIds: activePluginIds,
           parallelSearchEnabled,
           codeExecutionEnabled,
@@ -243,8 +291,11 @@ export function Chat({
     setConversationError("")
 
     try {
+      const projectQuery = projectId
+        ? `?projectId=${encodeURIComponent(projectId)}`
+        : ""
       const response = await fetch(
-        `/api/conversations/${encodeURIComponent(conversationId)}`
+        `/api/conversations/${encodeURIComponent(conversationId)}${projectQuery}`
       )
       const result = (await response.json()) as {
         messages?: ChatUIMessage[]
@@ -362,7 +413,7 @@ export function Chat({
         <div className="flex h-16 shrink-0 items-center justify-between border-b px-5">
           <Link href="/" className="flex items-center gap-2.5 font-semibold">
             <span className="vertix-mark" aria-hidden="true">
-              V
+              <VertixGlyph />
             </span>
             <span className="vertix-wordmark text-xl">Vertix</span>
           </Link>
@@ -389,8 +440,7 @@ export function Chat({
 
         <nav aria-label="Workspace" className="space-y-1 px-3 pb-4">
           <Link
-            href="/"
-            aria-current="page"
+            href="/projects"
             onClick={() => setSidebarOpen(false)}
             className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2.5 text-sm font-medium"
           >
@@ -398,7 +448,7 @@ export function Chat({
               className="size-4 text-muted-foreground"
               aria-hidden="true"
             />
-            Project
+            Projects
           </Link>
           <button
             type="button"
@@ -643,13 +693,18 @@ export function Chat({
                 <PanelLeftOpen className="size-4" aria-hidden="true" />
               )}
             </button>
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="vertix-mark" aria-hidden="true">
+                <VertixGlyph />
+              </span>
+              <div className="min-w-0">
               <p className="vertix-wordmark truncate text-sm font-semibold">
-                Vertix
+                {projectName ?? "Vertix"}
               </p>
               <p className="hidden text-xs text-muted-foreground sm:block">
-                Your AI assistant
+                {projectId ? "Project workspace" : "Your AI assistant"}
               </p>
+              </div>
             </div>
           </div>
           <button
@@ -697,7 +752,7 @@ export function Chat({
                         <ChatMessage
                           message={message}
                           isStreaming={isBusy && message.id === lastMessage?.id}
-                          onGithubApproval={respondToGithubApproval}
+                          onToolApproval={respondToToolApproval}
                           onQuestionSubmit={submitTextQuestionnaire}
                           onRetry={
                             !isBusy && message.id === lastMessage?.id
@@ -708,6 +763,7 @@ export function Chat({
                                       model: effectiveModel,
                                       agentMode: agentModeEnabled,
                                       conversationId: activeConversationId,
+                                      ...(projectId ? { projectId } : {}),
                                       pluginIds: activePluginIds,
                                       parallelSearchEnabled,
                                       codeExecutionEnabled,
@@ -724,11 +780,11 @@ export function Chat({
                         <Message>
                           <MessageContent>
                             <Trace>
-                              <TraceLine status="running">
+                              <TraceLine>
                                 <TraceIcon>
-                                  <StatusIcon status="running" />
+                                  <Sparkles className="size-4" />
                                 </TraceIcon>
-                                <TraceTitle>Thinking</TraceTitle>
+                                <TraceTitle>Working</TraceTitle>
                               </TraceLine>
                             </Trace>
                           </MessageContent>
@@ -749,6 +805,7 @@ export function Chat({
                               model: effectiveModel,
                               agentMode: agentModeEnabled,
                               conversationId: activeConversationId,
+                              ...(projectId ? { projectId } : {}),
                               pluginIds: activePluginIds,
                               parallelSearchEnabled,
                               codeExecutionEnabled,
@@ -782,6 +839,8 @@ export function Chat({
               userId={user?.id ?? null}
               onRequireAuth={() => router.push("/login")}
               githubConnectionResult={githubConnectionResult}
+              googleConnectionResult={googleConnectionResult}
+              notionConnectionResult={notionConnectionResult}
               parallelSearchEnabled={parallelSearchEnabled}
               parallelSearchConfigured={parallelSearchConfigured}
               codeExecutionEnabled={codeExecutionEnabled}

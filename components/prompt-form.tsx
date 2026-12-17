@@ -6,16 +6,17 @@ import {
   AppWindowIcon,
   ArrowUpIcon,
   BotIcon,
+  BlocksIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleDotIcon,
   FileIcon,
+  FilePlus2Icon,
   FolderGit2Icon,
-  GitBranchIcon,
   GitPullRequestIcon,
-  ImageIcon,
   PlusIcon,
+  PanelsTopLeftIcon,
   SearchIcon,
   SquareIcon,
   TerminalIcon,
@@ -50,7 +51,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -81,7 +85,34 @@ const githubPlugins = [
   },
 ] as const
 
-const pluginTools = githubPlugins
+const googlePlugins = [
+  {
+    id: "google-docs",
+    name: "Google Docs",
+    description: "Read, create, or append text to your documents.",
+    icon: FileIcon,
+  },
+  {
+    id: "google-sheets",
+    name: "Google Sheets",
+    description: "Read, create, update, or append spreadsheet data.",
+    icon: FileIcon,
+  },
+] as const
+
+const notionPlugins = [
+  {
+    id: "notion",
+    name: "Notion workspace",
+    description: "Search, read, and update your Notion pages and databases.",
+    icon: FileIcon,
+  },
+] as const
+
+const pluginTools = [...githubPlugins, ...googlePlugins, ...notionPlugins]
+
+const googleIntegrations = ["google-docs", "google-sheets"] as const
+const notionIntegrations = ["notion"] as const
 
 const integrations = [
   {
@@ -93,6 +124,20 @@ const integrations = [
     available: true,
   },
   {
+    id: "google-docs",
+    name: "Google Docs",
+    description: "Read, create, and update your Google Docs.",
+    logo: siGoogledrive,
+    available: true,
+  },
+  {
+    id: "google-sheets",
+    name: "Google Sheets",
+    description: "Read and update your Google Sheets.",
+    logo: siGoogledrive,
+    available: true,
+  },
+  {
     id: "slack",
     name: "Slack",
     description: "Bring team conversations into your workspace.",
@@ -101,9 +146,9 @@ const integrations = [
   {
     id: "notion",
     name: "Notion",
-    description: "Search and work with your Notion pages.",
+    description: "Search, read, and update your Notion pages and databases.",
     logo: siNotion,
-    available: false,
+    available: true,
   },
   {
     id: "google-drive",
@@ -136,10 +181,20 @@ const integrations = [
 ] as const
 
 type IntegrationId =
-  "github" | "slack" | "notion" | "google-drive" | "jira" | "discord" | "figma"
+  | "github"
+  | "google-docs"
+  | "google-sheets"
+  | "slack"
+  | "notion"
+  | "google-drive"
+  | "jira"
+  | "discord"
+  | "figma"
 
 const integrationLogos: Partial<Record<IntegrationId, SimpleIcon>> = {
   github: siGithub,
+  "google-docs": siGoogledrive,
+  "google-sheets": siGoogledrive,
   notion: siNotion,
   "google-drive": siGoogledrive,
   jira: siJira,
@@ -242,6 +297,55 @@ function getGitHubConnectionError(result: string) {
     : "GitHub connection could not be completed."
 }
 
+type GoogleConnection = {
+  email: string
+  connectedAt: string
+}
+
+const googleConnectionErrors: Record<string, string> = {
+  not_configured:
+    "Google OAuth is unavailable in the server process. Confirm GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, BETTER_AUTH_SECRET, and BETTER_AUTH_URL are configured there, then restart the app or redeploy.",
+  not_signed_in: "Sign in again before finishing the Google connection.",
+  invalid_state:
+    "The Google authorization expired or did not match this app's origin. Start again from Plugins and verify BETTER_AUTH_URL matches the app URL.",
+  authorization_cancelled: "Google authorization was cancelled.",
+  missing_code:
+    "Google did not return an authorization code. Please try again.",
+  missing_refresh_token:
+    "Google did not return a refresh token. Reconnect and approve access again.",
+  connection_failed:
+    "Google connection could not be completed. Check the OAuth configuration and try again.",
+}
+
+function isGoogleConnection(value: unknown): value is GoogleConnection {
+  return (
+    isRecord(value) &&
+    typeof value.email === "string" &&
+    typeof value.connectedAt === "string"
+  )
+}
+
+type NotionConnection = {
+  connectedAt: string
+}
+
+function isNotionConnection(value: unknown): value is NotionConnection {
+  return isRecord(value) && typeof value.connectedAt === "string"
+}
+
+const notionConnectionErrors: Record<string, string> = {
+  not_configured:
+    "Notion MCP OAuth could not read BETTER_AUTH_SECRET or determine a trusted app origin. Configure them on the server and restart the app.",
+  not_signed_in: "Sign in again before finishing the Notion connection.",
+  invalid_state:
+    "The Notion authorization expired or did not match this app's origin. Start again from Plugins and verify BETTER_AUTH_URL matches the app URL.",
+  authorization_cancelled: "Notion authorization was cancelled.",
+  missing_code:
+    "Notion did not return an authorization code. Please try again.",
+  connection_failed:
+    "Notion MCP authorization could not be completed. Please try connecting again.",
+}
+
 type PendingAttachment = {
   id: string
   filename: string
@@ -261,6 +365,8 @@ export function PromptForm({
   userId,
   onRequireAuth,
   githubConnectionResult,
+  googleConnectionResult,
+  notionConnectionResult,
   parallelSearchEnabled,
   parallelSearchConfigured,
   onParallelSearchEnabledChange,
@@ -274,6 +380,8 @@ export function PromptForm({
   onCanvasEnabledChange,
   isPluginDialogOpen,
   onPluginDialogOpenChange,
+  selectedPluginIds: selectedPluginIdsProp,
+  onSelectedPluginIdsChange,
   onSubmit,
   onStop,
 }: {
@@ -284,6 +392,10 @@ export function PromptForm({
   userId: string | null
   onRequireAuth: () => void
   githubConnectionResult?: string | null
+  googleConnectionResult?: string | null
+  notionConnectionResult?: string | null
+  selectedPluginIds?: PluginId[]
+  onSelectedPluginIdsChange?: (pluginIds: PluginId[]) => void
   parallelSearchEnabled: boolean
   parallelSearchConfigured: boolean
   onParallelSearchEnabledChange: (enabled: boolean) => void
@@ -328,9 +440,21 @@ export function PromptForm({
         ]
       : []
   )
-  const [selectedPluginIds, setSelectedPluginIds] = React.useState<PluginId[]>(
-    []
-  )
+  const [localSelectedPluginIds, setLocalSelectedPluginIds] = React.useState<
+    PluginId[]
+  >([])
+  const selectedPluginIds = selectedPluginIdsProp ?? localSelectedPluginIds
+  const setSelectedPluginIds = (
+    update: React.SetStateAction<PluginId[]>
+  ) => {
+    const next =
+      typeof update === "function" ? update(selectedPluginIds) : update
+    if (onSelectedPluginIdsChange) {
+      onSelectedPluginIdsChange(next)
+    } else {
+      setLocalSelectedPluginIds(next)
+    }
+  }
   const [selectedIntegrationId, setSelectedIntegrationId] =
     React.useState<IntegrationId | null>(null)
   const [pluginSearch, setPluginSearch] = React.useState("")
@@ -342,6 +466,42 @@ export function PromptForm({
     React.useState(false)
   const [disconnectingInstallationId, setDisconnectingInstallationId] =
     React.useState<string | null>(null)
+  const [googleConfigured, setGoogleConfigured] = React.useState(false)
+  const [googleConnection, setGoogleConnection] =
+    React.useState<GoogleConnection | null>(null)
+  const [isLoadingGoogleStatus, setIsLoadingGoogleStatus] =
+    React.useState(false)
+  const [isDisconnectingGoogle, setIsDisconnectingGoogle] =
+    React.useState(false)
+  const [notionConfigured, setNotionConfigured] = React.useState(false)
+  const [notionConnection, setNotionConnection] =
+    React.useState<NotionConnection | null>(null)
+  const [isLoadingNotionStatus, setIsLoadingNotionStatus] =
+    React.useState(false)
+  const [isDisconnectingNotion, setIsDisconnectingNotion] =
+    React.useState(false)
+
+  const [notionConnectionError, setNotionConnectionError] = React.useState(
+    notionConnectionResult && notionConnectionResult !== "connected"
+      ? getNotionConnectionError(notionConnectionResult)
+      : ""
+  )
+  const [notionConnectionNotice, setNotionConnectionNotice] =
+    React.useState(
+      notionConnectionResult === "connected"
+        ? "Notion is connected. Select the Notion workspace tool below."
+        : ""
+    )
+  const [googleConnectionError, setGoogleConnectionError] = React.useState(
+    googleConnectionResult && googleConnectionResult !== "connected"
+      ? getGoogleConnectionError(googleConnectionResult)
+      : ""
+  )
+  const [googleConnectionNotice, setGoogleConnectionNotice] = React.useState(
+    googleConnectionResult === "connected"
+      ? "Google is connected. Select Google Docs or Google Sheets tools below."
+      : ""
+  )
   const [githubConnectionError, setGithubConnectionError] = React.useState(
     githubConnectionResult && githubConnectionResult !== "connected"
       ? getGitHubConnectionError(githubConnectionResult)
@@ -417,6 +577,121 @@ export function PromptForm({
     }
   }, [isPluginDialogOpen, userId])
 
+  React.useEffect(() => {
+    if (!isPluginDialogOpen || !userId) return
+
+    let cancelled = false
+    async function loadGoogleStatus() {
+      setIsLoadingGoogleStatus(true)
+      try {
+        const response = await fetch("/api/integrations/google", {
+          cache: "no-store",
+        })
+        const result: unknown = await response.json().catch(() => null)
+        const connection =
+          isRecord(result) && result.connection === null
+            ? null
+            : isRecord(result) && isGoogleConnection(result.connection)
+              ? result.connection
+              : undefined
+        if (
+          !response.ok ||
+          !isRecord(result) ||
+          typeof result.configured !== "boolean" ||
+          connection === undefined
+        ) {
+          const message =
+            isRecord(result) && typeof result.error === "string"
+              ? result.error
+              : "Unable to load Google connection status."
+          throw new Error(message)
+        }
+
+        if (!cancelled) {
+          setGoogleConfigured(result.configured)
+          setGoogleConnection(connection)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setGoogleConnectionError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load Google connection status."
+          )
+        }
+      } finally {
+        if (!cancelled) setIsLoadingGoogleStatus(false)
+      }
+    }
+
+    void loadGoogleStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [isPluginDialogOpen, userId])
+
+  React.useEffect(() => {
+    if (!isPluginDialogOpen || !userId) return
+
+    let cancelled = false
+    async function loadNotionStatus() {
+      setIsLoadingNotionStatus(true)
+      try {
+        const response = await fetch("/api/integrations/notion", {
+          cache: "no-store",
+        })
+        const result: unknown = await response.json().catch(() => null)
+        const connection =
+          isRecord(result) && result.connection === null
+            ? null
+            : isRecord(result) && isNotionConnection(result.connection)
+              ? result.connection
+              : undefined
+        if (
+          !response.ok ||
+          !isRecord(result) ||
+          typeof result.configured !== "boolean" ||
+          connection === undefined
+        ) {
+          const message =
+            isRecord(result) && typeof result.error === "string"
+              ? result.error
+              : "Unable to load Notion connection status."
+          throw new Error(message)
+        }
+
+        if (!cancelled) {
+          setNotionConfigured(result.configured)
+          setNotionConnection(connection)
+          if (result.configured) {
+            setNotionConnectionError((current) =>
+              current === notionConnectionErrors.not_configured ||
+              current ===
+                "Notion OAuth is not configured. Set BETTER_AUTH_SECRET and a valid BETTER_AUTH_URL on the server."
+                ? ""
+                : current
+            )
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setNotionConnectionError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load Notion connection status."
+          )
+        }
+      } finally {
+        if (!cancelled) setIsLoadingNotionStatus(false)
+      }
+    }
+
+    void loadNotionStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [isPluginDialogOpen, userId])
+
   function handleSubmit(event?: React.FormEvent) {
     event?.preventDefault()
     const text = input.trim()
@@ -475,6 +750,120 @@ export function PromptForm({
     setGithubConnectionError("")
   }
 
+  function getGoogleConnectionError(result: string) {
+    return Object.prototype.hasOwnProperty.call(googleConnectionErrors, result)
+      ? googleConnectionErrors[result]
+      : "Google connection could not be completed."
+  }
+
+  function connectGoogle(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!userId) {
+      event.preventDefault()
+      onRequireAuth()
+      return
+    }
+    if (!googleConfigured) {
+      event.preventDefault()
+      setGoogleConnectionError(
+        "Google OAuth credentials are not configured on the server."
+      )
+      return
+    }
+    setGoogleConnectionError("")
+  }
+
+  function getNotionConnectionError(result: string) {
+    return Object.prototype.hasOwnProperty.call(notionConnectionErrors, result)
+      ? notionConnectionErrors[result]
+      : "Notion connection could not be completed."
+  }
+
+  function connectNotion(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!userId) {
+      event.preventDefault()
+      onRequireAuth()
+      return
+    }
+    if (!notionConfigured) {
+      event.preventDefault()
+      setNotionConnectionError(notionConnectionErrors.not_configured)
+      return
+    }
+    setNotionConnectionError("")
+  }
+
+  async function disconnectNotion() {
+    setIsDisconnectingNotion(true)
+    setNotionConnectionError("")
+
+    try {
+      const response = await fetch("/api/integrations/notion", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ disconnect: true }),
+      })
+      const result: unknown = await response.json().catch(() => null)
+      if (!response.ok) {
+        const message =
+          isRecord(result) && typeof result.error === "string"
+            ? result.error
+            : "Unable to disconnect Notion."
+        throw new Error(message)
+      }
+
+      setNotionConnection(null)
+      setSelectedPluginIds((current) =>
+        current.filter((id) => id !== "notion")
+      )
+      setNotionConnectionNotice(
+        "Notion was disconnected from this app. Remove the app in Notion settings to revoke its authorization."
+      )
+    } catch (error) {
+      setNotionConnectionError(
+        error instanceof Error ? error.message : "Unable to disconnect Notion."
+      )
+    } finally {
+      setIsDisconnectingNotion(false)
+    }
+  }
+
+  async function disconnectGoogle() {
+    setIsDisconnectingGoogle(true)
+    setGoogleConnectionError("")
+
+    try {
+      const response = await fetch("/api/integrations/google", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ disconnect: true }),
+      })
+      const result: unknown = await response.json().catch(() => null)
+      if (!response.ok) {
+        const message =
+          isRecord(result) && typeof result.error === "string"
+            ? result.error
+            : "Unable to disconnect Google."
+        throw new Error(message)
+      }
+
+      setGoogleConnection(null)
+      setSelectedPluginIds((current) =>
+        current.filter((id) => id !== "google-docs" && id !== "google-sheets")
+      )
+      setGoogleConnectionNotice(
+        isRecord(result) && result.revoked === false
+          ? "Google was disconnected from this app, but remote revocation failed. Remove the app from your Google Account settings to revoke access."
+          : "Google was disconnected and its saved authorization was revoked."
+      )
+    } catch (error) {
+      setGoogleConnectionError(
+        error instanceof Error ? error.message : "Unable to disconnect Google."
+      )
+    } finally {
+      setIsDisconnectingGoogle(false)
+    }
+  }
+
   async function disconnectGitHub(installationId: string) {
     setDisconnectingInstallationId(installationId)
     setGithubConnectionError("")
@@ -516,6 +905,16 @@ export function PromptForm({
 
   const filteredGithubPlugins = githubPlugins.filter((plugin) =>
     `${plugin.name} ${plugin.description} github`
+      .toLowerCase()
+      .includes(pluginSearch.toLowerCase())
+  )
+  const filteredGooglePlugins = googlePlugins.filter((plugin) =>
+    `${plugin.name} ${plugin.description} google`
+      .toLowerCase()
+      .includes(pluginSearch.toLowerCase())
+  )
+  const filteredNotionPlugins = notionPlugins.filter((plugin) =>
+    `${plugin.name} ${plugin.description} notion`
       .toLowerCase()
       .includes(pluginSearch.toLowerCase())
   )
@@ -634,7 +1033,10 @@ export function PromptForm({
 
   return (
     <form onSubmit={handleSubmit}>
-      <InputGroup>
+      <div className={isBusy ? "tool-streaming-frame" : undefined}>
+      <InputGroup
+        className={isBusy ? "border-transparent bg-background" : undefined}
+      >
         {pendingFiles.length > 0 && (
           <AttachmentGroup className="w-full flex-wrap px-2.5 pt-2">
             {pendingFiles.map((attachment) => {
@@ -683,23 +1085,26 @@ export function PromptForm({
           <div className="flex w-full flex-wrap gap-1.5 px-3 pt-2">
             {pluginTools
               .filter((plugin) => selectedPluginIds.includes(plugin.id))
-              .map((plugin) => (
+              .map((plugin) => {
+                const Icon = plugin.icon
+                return (
                 <span
                   key={plugin.id}
-                  className="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-1 text-xs"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2 py-1 text-xs"
                 >
-                  <GitBranchIcon aria-hidden="true" className="size-3.5" />
+                  <Icon aria-hidden="true" className="size-3.5 text-primary" />
                   {plugin.name}
                   <button
                     type="button"
                     aria-label={`Remove ${plugin.name}`}
-                    className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                     onClick={() => togglePlugin(plugin.id)}
                   >
                     <XIcon aria-hidden="true" className="size-3" />
                   </button>
                 </span>
-              ))}
+                )
+              })}
           </div>
         )}
         {parallelSearchEnabled && (
@@ -812,67 +1217,132 @@ export function PromptForm({
                 </InputGroupButton>
               }
             />
-            <DropdownMenuContent side="top" className="w-56">
-              <DropdownMenuCheckboxItem
-                checked={agentModeEnabled}
-                disabled={!agentModeConfigured}
-                onCheckedChange={(checked) => onAgentModeEnabledChange(checked)}
-              >
-                <BotIcon aria-hidden="true" />
-                Agent mode
-                {!agentModeConfigured && (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Configure key
+            <DropdownMenuContent side="top" className="w-72 p-1.5">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="px-2 pt-2 text-[10px] font-semibold tracking-[0.14em] uppercase">
+                  Assistant
+                </DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  className="items-start py-2.5"
+                  checked={agentModeEnabled}
+                  disabled={!agentModeConfigured}
+                  onCheckedChange={(checked) =>
+                    onAgentModeEnabledChange(checked)
+                  }
+                >
+                  <BotIcon
+                    aria-hidden="true"
+                    className="mt-0.5 text-violet-500"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">Agent mode</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      Multi-step research and tool use
+                      {!agentModeConfigured && " · needs configuration"}
+                    </span>
                   </span>
-                )}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuItem
-                onClick={() =>
-                  userId ? fileInputRef.current?.click() : onRequireAuth()
-                }
-              >
-                <ImageIcon aria-hidden="true" />
-                Upload files and photos
-              </DropdownMenuItem>
-              <DropdownMenuCheckboxItem
-                checked={parallelSearchEnabled}
-                disabled={!parallelSearchConfigured}
-                onCheckedChange={(checked) =>
-                  onParallelSearchEnabledChange(checked)
-                }
-              >
-                <SearchIcon aria-hidden="true" />
-                Parallel web search
-                {!parallelSearchConfigured && (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Configure key
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator className="my-1" />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="px-2 pt-1 text-[10px] font-semibold tracking-[0.14em] uppercase">
+                  Tools
+                </DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  className="items-start py-2.5"
+                  checked={parallelSearchEnabled}
+                  disabled={!parallelSearchConfigured}
+                  onCheckedChange={(checked) =>
+                    onParallelSearchEnabledChange(checked)
+                  }
+                >
+                  <SearchIcon
+                    aria-hidden="true"
+                    className="mt-0.5 text-sky-500"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">Web search</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      Search the web in parallel
+                      {!parallelSearchConfigured && " · needs configuration"}
+                    </span>
                   </span>
-                )}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={codeExecutionEnabled}
-                disabled={!codeExecutionConfigured}
-                onCheckedChange={(checked) =>
-                  onCodeExecutionEnabledChange(checked)
-                }
-              >
-                <TerminalIcon aria-hidden="true" />
-                Python code execution
-                {!codeExecutionConfigured && (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    Configure token
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  className="items-start py-2.5"
+                  checked={codeExecutionEnabled}
+                  disabled={!codeExecutionConfigured}
+                  onCheckedChange={(checked) =>
+                    onCodeExecutionEnabledChange(checked)
+                  }
+                >
+                  <TerminalIcon
+                    aria-hidden="true"
+                    className="mt-0.5 text-emerald-500"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">Python execution</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      Run calculations and code
+                      {!codeExecutionConfigured && " · needs configuration"}
+                    </span>
                   </span>
-                )}
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={canvasEnabled}
-                onCheckedChange={(checked) =>
-                  onCanvasEnabledChange(checked)
-                }
-              >
-                <AppWindowIcon aria-hidden="true" />
-                Canvas
-              </DropdownMenuCheckboxItem>
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  className="items-start py-2.5"
+                  checked={canvasEnabled}
+                  onCheckedChange={(checked) => onCanvasEnabledChange(checked)}
+                >
+                  <PanelsTopLeftIcon
+                    aria-hidden="true"
+                    className="mt-0.5 text-fuchsia-500"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">Canvas</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      Build an interactive preview
+                    </span>
+                  </span>
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator className="my-1" />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="px-2 pt-1 text-[10px] font-semibold tracking-[0.14em] uppercase">
+                  Add to chat
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() =>
+                    userId ? fileInputRef.current?.click() : onRequireAuth()
+                  }
+                  className="items-start py-2.5"
+                >
+                  <FilePlus2Icon
+                    aria-hidden="true"
+                    className="mt-0.5 text-amber-500"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">Upload files</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      Add images and documents
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => onPluginDialogOpenChange(true)}
+                  className="items-start py-2.5"
+                >
+                  <BlocksIcon
+                    aria-hidden="true"
+                    className="mt-0.5 text-indigo-500"
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium">Connected apps</span>
+                    <span className="text-xs leading-snug text-muted-foreground">
+                      Manage GitHub, Google, and Notion tools
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
           <ModelSelect
@@ -912,6 +1382,7 @@ export function PromptForm({
           )}
         </InputGroupAddon>
       </InputGroup>
+      </div>
       <input
         ref={fileInputRef}
         type="file"
@@ -939,7 +1410,12 @@ export function PromptForm({
             setSelectedIntegrationId(null)
             setPluginSearch("")
           }
-          if (!open && githubConnectionResult) {
+          if (
+            !open &&
+            (githubConnectionResult ||
+              googleConnectionResult ||
+              notionConnectionResult)
+          ) {
             router.replace("/")
           }
         }}
@@ -1016,7 +1492,19 @@ export function PromptForm({
                           ? githubInstallations.length > 0
                             ? "Connected"
                             : "Disconnected"
-                          : "Coming soon"}
+                          : googleIntegrations.some(
+                                (id) => id === selectedIntegration.id
+                              )
+                            ? googleConnection
+                              ? `Connected as ${googleConnection.email}`
+                              : "Disconnected"
+                            : notionIntegrations.some(
+                                  (id) => id === selectedIntegration.id
+                                )
+                              ? notionConnection
+                                ? "Connected"
+                                : "Disconnected"
+                              : "Coming soon"}
                       </p>
                     </div>
                     {selectedIntegration.id === "github" && (
@@ -1041,6 +1529,86 @@ export function PromptForm({
                             ? "Add account"
                             : "Connect"}
                       </Button>
+                    )}
+                    {googleIntegrations.some(
+                      (id) => id === selectedIntegration.id
+                    ) && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          render={
+                            <a
+                              href="/api/integrations/google/connect"
+                              onClick={connectGoogle}
+                            />
+                          }
+                          nativeButton={false}
+                          disabled={
+                            isLoadingGoogleStatus ||
+                            (Boolean(userId) && !googleConfigured)
+                          }
+                        >
+                          {isLoadingGoogleStatus
+                            ? "Checking…"
+                            : googleConnection
+                              ? "Reconnect"
+                              : "Connect"}
+                        </Button>
+                        {googleConnection && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isDisconnectingGoogle}
+                            onClick={disconnectGoogle}
+                          >
+                            {isDisconnectingGoogle
+                              ? "Disconnecting…"
+                              : "Disconnect"}
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    {notionIntegrations.some(
+                      (id) => id === selectedIntegration.id
+                    ) && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          render={
+                            <a
+                              href="/api/integrations/notion/connect"
+                              onClick={connectNotion}
+                            />
+                          }
+                          nativeButton={false}
+                          disabled={
+                            isLoadingNotionStatus ||
+                            (Boolean(userId) && !notionConfigured)
+                          }
+                        >
+                          {isLoadingNotionStatus
+                            ? "Checking…"
+                            : notionConnection
+                              ? "Reconnect"
+                              : "Connect"}
+                        </Button>
+                        {notionConnection && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isDisconnectingNotion}
+                            onClick={disconnectNotion}
+                          >
+                            {isDisconnectingNotion
+                              ? "Disconnecting…"
+                              : "Disconnect"}
+                          </Button>
+                        )}
+                      </>
                     )}
                   </div>
                   {selectedIntegration.id === "github" ? (
@@ -1175,6 +1743,214 @@ export function PromptForm({
                         </p>
                       )}
                     </>
+                  ) : googleIntegrations.some(
+                      (id) => id === selectedIntegration.id
+                    ) ? (
+                    <>
+                      {!userId && (
+                        <p className="mb-3 text-xs text-muted-foreground">
+                          Sign in to connect a Google account.
+                        </p>
+                      )}
+                      {userId &&
+                        !isLoadingGoogleStatus &&
+                        !googleConfigured && (
+                          <p className="mb-3 text-xs text-muted-foreground">
+                            Google OAuth is unavailable in the server process.
+                            Confirm GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+                            BETTER_AUTH_SECRET, and BETTER_AUTH_URL are set
+                            there, then restart the app or redeploy.
+                          </p>
+                        )}
+                      {googleConnectionNotice && (
+                        <p
+                          role="status"
+                          className="mb-3 rounded-xl bg-muted p-3 text-sm text-muted-foreground"
+                        >
+                          {googleConnectionNotice}
+                        </p>
+                      )}
+                      {googleConnectionError && (
+                        <p
+                          role="alert"
+                          className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                        >
+                          {googleConnectionError}
+                        </p>
+                      )}
+                      <div className="mb-3">
+                        <h3 className="text-sm font-medium">
+                          {selectedIntegration.name} tools
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          Read tools run directly; changes require your
+                          approval.
+                        </p>
+                      </div>
+                      <div className="grid gap-2">
+                        {filteredGooglePlugins
+                          .filter(
+                            (plugin) => plugin.id === selectedIntegration.id
+                          )
+                          .map((plugin) => {
+                            const Icon = plugin.icon
+                            const isSelected = selectedPluginIds.includes(
+                              plugin.id
+                            )
+                            const isAtLimit =
+                              selectedPluginIds.length >= 3 && !isSelected
+
+                            return (
+                              <button
+                                key={plugin.id}
+                                type="button"
+                                role="checkbox"
+                                aria-checked={isSelected}
+                                disabled={
+                                  isAtLimit ||
+                                  !googleConnection ||
+                                  isLoadingGoogleStatus
+                                }
+                                onClick={() => togglePlugin(plugin.id)}
+                                className="flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-checked:border-primary aria-checked:bg-primary/5"
+                              >
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">
+                                  <Icon aria-hidden="true" className="size-4" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-medium">
+                                    {plugin.name}
+                                  </span>
+                                  <span className="block text-xs text-muted-foreground">
+                                    {plugin.description}
+                                  </span>
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  className="flex size-5 shrink-0 items-center justify-center rounded-md border text-primary data-[checked=true]:border-primary data-[checked=true]:bg-primary data-[checked=true]:text-primary-foreground"
+                                  data-checked={isSelected ? "true" : undefined}
+                                >
+                                  {isSelected && (
+                                    <CheckIcon className="size-3.5" />
+                                  )}
+                                </span>
+                              </button>
+                            )
+                          })}
+                      </div>
+                      {!googleConnection && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Connect Google to enable this tool.
+                        </p>
+                      )}
+                      {selectedPluginIds.length === 3 && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          You’ve selected the maximum of 3 tools.
+                        </p>
+                      )}
+                    </>
+                  ) : notionIntegrations.some(
+                      (id) => id === selectedIntegration.id
+                    ) ? (
+                    <>
+                      {!userId && (
+                        <p className="mb-3 text-xs text-muted-foreground">
+                          Sign in to connect a Notion workspace.
+                        </p>
+                      )}
+                      {userId &&
+                        !isLoadingNotionStatus &&
+                        !notionConfigured && (
+                          <p className="mb-3 text-xs text-muted-foreground">
+                            Notion MCP OAuth needs BETTER_AUTH_SECRET and a
+                            trusted app origin. BETTER_AUTH_URL is recommended;
+                            trusted Codespaces and local origins can be
+                            detected automatically. No Notion client
+                            credentials are required.
+                          </p>
+                        )}
+                      {notionConnectionNotice && (
+                        <p
+                          role="status"
+                          className="mb-3 rounded-xl bg-muted p-3 text-sm text-muted-foreground"
+                        >
+                          {notionConnectionNotice}
+                        </p>
+                      )}
+                      {notionConnectionError && (
+                        <p
+                          role="alert"
+                          className="mb-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                        >
+                          {notionConnectionError}
+                        </p>
+                      )}
+                      <div className="mb-3">
+                        <h3 className="text-sm font-medium">Notion tools</h3>
+                        <p className="text-xs text-muted-foreground">
+                          Tools are discovered from Notion MCP. Read-only
+                          actions run directly; other actions require your
+                          approval. Use standard chat, not Agent mode.
+                        </p>
+                      </div>
+                      <div className="grid gap-2">
+                        {filteredNotionPlugins.map((plugin) => {
+                          const Icon = plugin.icon
+                          const isSelected = selectedPluginIds.includes(
+                            plugin.id
+                          )
+                          const isAtLimit =
+                            selectedPluginIds.length >= 3 && !isSelected
+
+                          return (
+                            <button
+                              key={plugin.id}
+                              type="button"
+                              role="checkbox"
+                              aria-checked={isSelected}
+                              disabled={
+                                isAtLimit ||
+                                !notionConnection ||
+                                isLoadingNotionStatus
+                              }
+                              onClick={() => togglePlugin(plugin.id)}
+                              className="flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 aria-checked:border-primary aria-checked:bg-primary/5"
+                            >
+                              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted">
+                                <Icon aria-hidden="true" className="size-4" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-medium">
+                                  {plugin.name}
+                                </span>
+                                <span className="block text-xs text-muted-foreground">
+                                  {plugin.description}
+                                </span>
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="flex size-5 shrink-0 items-center justify-center rounded-md border text-primary data-[checked=true]:border-primary data-[checked=true]:bg-primary data-[checked=true]:text-primary-foreground"
+                                data-checked={isSelected ? "true" : undefined}
+                              >
+                                {isSelected && (
+                                  <CheckIcon className="size-3.5" />
+                                )}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {!notionConnection && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Connect Notion to enable its MCP tools.
+                        </p>
+                      )}
+                      {selectedPluginIds.length === 3 && (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          You’ve selected the maximum of 3 tools.
+                        </p>
+                      )}
+                    </>
                   ) : (
                     <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">
                       This integration is not available yet. Its connection
@@ -1185,35 +1961,126 @@ export function PromptForm({
               ) : (
                 <section aria-label="Available plugins">
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {filteredIntegrations.map((integration) => (
-                      <button
-                        key={integration.id}
-                        type="button"
-                        onClick={() => setSelectedIntegrationId(integration.id)}
-                        className="flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                      >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-background">
-                          <IntegrationLogo
-                            integrationId={integration.id}
-                            name={integration.name}
-                          />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
-                            {integration.name}
-                          </span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {integration.available
-                              ? integration.description
-                              : "Coming soon"}
-                          </span>
-                        </span>
-                        <ChevronRightIcon
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ))}
+                    {filteredIntegrations.map((integration) => {
+                      const isGoogleIntegration = googleIntegrations.some(
+                        (id) => id === integration.id
+                      )
+                      const isNotionIntegration = notionIntegrations.some(
+                        (id) => id === integration.id
+                      )
+
+                      return (
+                        <div
+                          key={integration.id}
+                          className="flex min-w-0 items-center gap-2 rounded-2xl border p-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedIntegrationId(integration.id)
+                            }
+                            className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          >
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-background">
+                              <IntegrationLogo
+                                integrationId={integration.id}
+                                name={integration.name}
+                              />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium">
+                                {integration.name}
+                              </span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {integration.available
+                                  ? integration.description
+                                  : "Coming soon"}
+                              </span>
+                            </span>
+                            <ChevronRightIcon
+                              className="size-4 shrink-0 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          </button>
+                          {isGoogleIntegration && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                render={
+                                  <a
+                                    href="/api/integrations/google/connect"
+                                    onClick={connectGoogle}
+                                  />
+                                }
+                                nativeButton={false}
+                                disabled={
+                                  isLoadingGoogleStatus ||
+                                  (Boolean(userId) && !googleConfigured)
+                                }
+                              >
+                                {isLoadingGoogleStatus
+                                  ? "Checking…"
+                                  : googleConnection
+                                    ? "Reconnect"
+                                    : "Connect"}
+                              </Button>
+                              {googleConnection && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={isDisconnectingGoogle}
+                                  onClick={disconnectGoogle}
+                                >
+                                  {isDisconnectingGoogle
+                                    ? "Disconnecting…"
+                                    : "Disconnect"}
+                                </Button>
+                              )}
+                            </>
+                          )}
+                          {isNotionIntegration && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                render={
+                                  <a
+                                    href="/api/integrations/notion/connect"
+                                    onClick={connectNotion}
+                                  />
+                                }
+                                nativeButton={false}
+                                disabled={
+                                  isLoadingNotionStatus ||
+                                  (Boolean(userId) && !notionConfigured)
+                                }
+                              >
+                                {isLoadingNotionStatus
+                                  ? "Checking…"
+                                  : notionConnection
+                                    ? "Reconnect"
+                                    : "Connect"}
+                              </Button>
+                              {notionConnection && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={isDisconnectingNotion}
+                                  onClick={disconnectNotion}
+                                >
+                                  {isDisconnectingNotion
+                                    ? "Disconnecting…"
+                                    : "Disconnect"}
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
                   {filteredIntegrations.length === 0 && (
                     <p className="py-8 text-center text-sm text-muted-foreground">
@@ -1227,7 +2094,15 @@ export function PromptForm({
               <p className="text-sm text-muted-foreground" aria-live="polite">
                 {selectedIntegrationId === "github"
                   ? `${selectedPluginIds.length} of 3 tools enabled`
-                  : "Choose a plugin to view its tools"}
+                  : googleIntegrations.some(
+                        (id) => id === selectedIntegrationId
+                      )
+                    ? `${selectedPluginIds.length} of 3 tools enabled`
+                    : notionIntegrations.some(
+                          (id) => id === selectedIntegrationId
+                        )
+                      ? `${selectedPluginIds.length} of 3 tools enabled`
+                      : "Choose a plugin to view its tools"}
               </p>
               <Dialog.Close render={<Button type="button">Done</Button>} />
             </div>

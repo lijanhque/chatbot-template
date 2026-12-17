@@ -30,26 +30,32 @@ import {
   DownloadIcon,
   ExpandIcon,
   ExternalLinkIcon,
+  FilePlus2Icon,
+  FileSearchIcon,
   FileDownIcon,
+  FileTextIcon,
+  BrainCircuitIcon,
+  PanelsTopLeftIcon,
+  type LucideIcon,
   XIcon,
 } from "lucide-react"
 
-function runningLine(isStreaming: boolean, label: string) {
+function runningLine(isStreaming: boolean, label: string, icon: LucideIcon) {
   return (
     <TraceLine status={isStreaming ? "running" : "pending"}>
       <TraceIcon>
-        <StatusIcon status={isStreaming ? "running" : undefined} />
+        <StatusIcon status={isStreaming ? "running" : undefined} icon={icon} />
       </TraceIcon>
       <TraceTitle>{label}</TraceTitle>
     </TraceLine>
   )
 }
 
-function errorLine(message: string, fallback: string) {
+function errorLine(message: string, fallback: string, icon: LucideIcon) {
   return (
     <TraceLine status="error">
       <TraceIcon>
-        <StatusIcon status="error" />
+        <StatusIcon status="error" icon={icon} />
       </TraceIcon>
       <TraceTitle>{message || fallback}</TraceTitle>
     </TraceLine>
@@ -68,14 +74,16 @@ export function MemoryPart({
   if (part.state === "output-error") {
     return errorLine(
       part.errorText ?? "",
-      isSearch ? "Memory search failed" : "Saving memory failed"
+      isSearch ? "Memory search failed" : "Saving memory failed",
+      BrainCircuitIcon
     )
   }
 
   if (part.state !== "output-available") {
     return runningLine(
       isStreaming,
-      isSearch ? "Searching memory" : "Saving memory"
+      isSearch ? "Searching memory" : "Saving memory",
+      BrainCircuitIcon
     )
   }
 
@@ -84,7 +92,8 @@ export function MemoryPart({
   if (outputError) {
     return errorLine(
       outputError,
-      isSearch ? "Memory search failed" : "Saving memory failed"
+      isSearch ? "Memory search failed" : "Saving memory failed",
+      BrainCircuitIcon
     )
   }
 
@@ -93,7 +102,7 @@ export function MemoryPart({
     return (
       <TraceLine>
         <TraceIcon>
-          <StatusIcon />
+          <StatusIcon icon={BrainCircuitIcon} />
         </TraceIcon>
         <TraceTitle>
           Searched memory
@@ -108,7 +117,7 @@ export function MemoryPart({
   return (
     <TraceLine>
       <TraceIcon>
-        <StatusIcon />
+        <StatusIcon icon={BrainCircuitIcon} />
       </TraceIcon>
       <TraceTitle>Saved to memory</TraceTitle>
     </TraceLine>
@@ -131,15 +140,23 @@ export function ExtractDocumentPart({
   }
 
   if (part.state === "output-error") {
-    return errorLine(part.errorText ?? "", `Failed to extract ${hostname}`)
+    return errorLine(
+      part.errorText ?? "",
+      `Failed to extract ${hostname}`,
+      FileSearchIcon
+    )
   }
 
   if (part.state !== "output-available") {
-    return runningLine(isStreaming, `Extracting ${hostname}`)
+    return runningLine(isStreaming, `Extracting ${hostname}`, FileSearchIcon)
   }
 
   if (!part.output.success) {
-    return errorLine(part.output.error ?? "", `Failed to extract ${hostname}`)
+    return errorLine(
+      part.output.error ?? "",
+      `Failed to extract ${hostname}`,
+      FileSearchIcon
+    )
   }
 
   return (
@@ -147,7 +164,7 @@ export function ExtractDocumentPart({
       <TraceCollapsibleTrigger>
         <TraceLine>
           <TraceIcon>
-            <StatusIcon />
+            <StatusIcon icon={FileSearchIcon} />
           </TraceIcon>
           <TraceTitle>
             Extracted {part.output.title ?? hostname}
@@ -183,15 +200,23 @@ export function GenerateFilePart({
   isStreaming: boolean
 }) {
   if (part.state === "output-error") {
-    return errorLine(part.errorText ?? "", "File generation failed")
+    return errorLine(
+      part.errorText ?? "",
+      "File generation failed",
+      FilePlus2Icon
+    )
   }
 
   if (part.state !== "output-available") {
-    return runningLine(isStreaming, "Generating file")
+    return runningLine(isStreaming, "Generating file", FilePlus2Icon)
   }
 
   if (!part.output.success) {
-    return errorLine(part.output.error ?? "", "File generation failed")
+    return errorLine(
+      part.output.error ?? "",
+      "File generation failed",
+      FilePlus2Icon
+    )
   }
 
   const size =
@@ -204,7 +229,7 @@ export function GenerateFilePart({
   return (
     <TraceLine>
       <TraceIcon>
-        <StatusIcon />
+        <StatusIcon icon={FilePlus2Icon} />
       </TraceIcon>
       <TraceTitle>
         Created{" "}
@@ -235,11 +260,15 @@ export function CanvasPart({
   isStreaming: boolean
 }) {
   if (part.state === "output-error") {
-    return errorLine(part.errorText ?? "", "Canvas failed")
+    return errorLine(part.errorText ?? "", "Canvas failed", PanelsTopLeftIcon)
   }
 
   if (part.state !== "output-available") {
-    return runningLine(isStreaming, "Building canvas preview")
+    return runningLine(
+      isStreaming,
+      "Building canvas preview",
+      PanelsTopLeftIcon
+    )
   }
 
   // No wrapper div around the TraceLine: the Trace container sizes any
@@ -249,7 +278,7 @@ export function CanvasPart({
     <>
       <TraceLine className="max-w-full">
         <TraceIcon>
-          <StatusIcon />
+          <StatusIcon icon={PanelsTopLeftIcon} />
         </TraceIcon>
         <TraceTitle>Canvas: {part.output.title}</TraceTitle>
       </TraceLine>
@@ -375,11 +404,11 @@ export function PresentReportPart({
   const [previewOpen, setPreviewOpen] = React.useState(false)
 
   if (part.state === "output-error") {
-    return errorLine(part.errorText ?? "", "Report failed")
+    return errorLine(part.errorText ?? "", "Report failed", FileTextIcon)
   }
 
   if (part.state !== "output-available") {
-    return runningLine(isStreaming, "Preparing report")
+    return runningLine(isStreaming, "Preparing report", FileTextIcon)
   }
 
   const report = part.output

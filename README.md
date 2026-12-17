@@ -13,8 +13,10 @@ A minimal chatbot template built with Next.js, the [AI SDK](https://ai-sdk.dev),
 - Streaming chat with markdown rendering and shadcn/typeset
 - Tool calling example
 - Web search via each provider's built-in search tool
+- Agent mode with bounded multi-step research, parallel research workers, source verification, and current official AI SDK documentation lookup when relevant
 - Optional Parallel web search and sandboxed Python code execution
 - GitHub App repository browsing with expandable file previews, issue search, and pull request summaries
+- Notion MCP integration with per-user OAuth, dynamic tool discovery, and approval for non-read-only actions
 - Human-in-the-loop questionnaire. The model can ask clarifying questions, answered with the shadcn questionnaire component
 
 ## Deploy
@@ -61,6 +63,22 @@ Start the dev server:
 pnpm dev
 ```
 
+## Checks and production build
+
+Run the available checks before deploying:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm build
+```
+
+After a successful build, serve it locally with:
+
+```bash
+pnpm start
+```
+
 ## Configuration
 
 | Env var                  | Required               | Description                                                                                              |
@@ -71,13 +89,25 @@ pnpm dev
 | `BLOB_READ_WRITE_TOKEN`  | For uploads            | Vercel Blob token used for chat attachments.                                                             |
 | `AI_GATEWAY_API_KEY`     | Local dev only          | AI Gateway API key. Not needed on Vercel deployments using OIDC.                                         |
 | `OPENROUTER_API_KEY`     | OpenRouter models only | API key used by the OpenRouter model choices.                                                            |
+| `EXA_API_KEY`            | Web search             | Optional server-only Exa API key for web search, including Agent mode's official AI SDK documentation search. |
 | `PARALLEL_API_KEY`       | Parallel web search     | Optional server-only key; enables the Parallel search toggle in the chat composer.                       |
 | `VERCEL_OIDC_TOKEN`      | Python code execution   | Server-only Vercel OIDC token used to create isolated Vercel Sandboxes.                                  |
 | `GITHUB_APP_ID`          | GitHub integration     | Numeric GitHub App ID; used to verify the app's installation.                                            |
 | `GITHUB_APP_SLUG`        | GitHub integration     | GitHub App slug used by the installation flow (for example, `vertexagentoop`).                          |
 | `GITHUB_APP_PRIVATE_KEY` | GitHub integration     | GitHub App RSA private key from **Private keys**. Server-only; escaped `\n` sequences are supported.    |
+| `GOOGLE_CLIENT_ID`       | Google Docs/Sheets     | OAuth 2.0 Web application client ID; server-only.                                                        |
+| `GOOGLE_CLIENT_SECRET`   | Google Docs/Sheets     | OAuth 2.0 Web application client secret; server-only.                                                    |
 
 The model list lives in [lib/models.ts](lib/models.ts) — the first entry is the default model.
+
+Agent mode requires `OPENROUTER_API_KEY`. For current web research, configure
+`EXA_API_KEY` and/or `PARALLEL_API_KEY`; without either search provider, the
+agent can still read specific URLs but will state that it could not search or
+verify current web sources. Agent mode keeps the existing token budget and
+bounded step limits, and caps research delegation at six worker tasks per
+Agent run.
+When a question involves the AI SDK, configured research workers prioritize
+the current official documentation at [ai-sdk.dev](https://ai-sdk.dev).
 
 ### Python code execution
 
@@ -105,6 +135,28 @@ This installation-based integration does not need a GitHub OAuth client ID or se
 
 If you later add GitHub OAuth sign-in, that is a separate flow: set an OAuth **Callback URL**, request only the required user scopes, and store its **Client secret** server-side in a separate variable. Never use the PEM private key as an OAuth client secret.
 
+## Connect Google Docs and Sheets
+
+1. In Google Cloud Console, select a project, enable the **Google Docs API** and **Google Sheets API**, and configure the OAuth consent screen. Add test users if the consent screen is in testing mode.
+2. Create an OAuth client ID with application type **Web application**. Add this exact URI under **Authorized redirect URIs**:
+   - Local development: `http://localhost:3000/api/integrations/google/callback`
+   - Deployment: `https://<your-app-domain>/api/integrations/google/callback`
+
+   Use the same origin as `BETTER_AUTH_URL`. An authorized JavaScript origin is not required for this server-side OAuth flow.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment. `BETTER_AUTH_SECRET` and a valid `BETTER_AUTH_URL` are also required. Do not expose any of these as a `NEXT_PUBLIC_*` variable; restart the app after changing environment variables.
+4. Sign in, open **Browse plugins**, choose **Google Docs** or **Google Sheets**, then select **Connect**. The app requests access to Google Docs and Sheets; document creation and edits require explicit approval in chat. Disconnecting revokes the saved Google authorization.
+
+The Google tools read Docs and Sheets by their IDs (the ID is in the file URL), create new documents or spreadsheets, and append text or rows. Sheets tools can also read a cell range in A1 notation or replace a range. The app encrypts the stored OAuth refresh token using `BETTER_AUTH_SECRET`; changing that secret requires users to reconnect Google.
+
+## Connect Notion
+
+1. Set `BETTER_AUTH_SECRET` on the server. Set `BETTER_AUTH_URL` to the canonical app origin when possible; trusted GitHub Codespaces and local origins can also be detected from the request. No Notion OAuth client ID or client secret is needed; the integration uses AI SDK MCP OAuth discovery and dynamic client registration with PKCE.
+2. Set `BETTER_AUTH_URL` to the app's public origin. The callback URL is derived from it (`/api/integrations/notion/callback`) and is supplied during MCP's dynamic client registration; no separate Notion client or manual callback registration is needed.
+3. Sign in, open **Browse plugins**, choose **Notion**, and select **Connect**. Sign in to Notion and approve the requested workspace access.
+4. Select **Notion workspace** to enable its tools in standard chat. The app discovers tool schemas from `https://mcp.notion.com/mcp` for each selected request. Tools that Notion does not explicitly mark read-only require approval in chat.
+
+The MCP OAuth tokens, client registration, PKCE verifier, and authorization state are encrypted in the database with `BETTER_AUTH_SECRET`. Changing that secret requires reconnecting Notion. Disconnecting removes the saved credentials from this app; to revoke the grant itself, remove the connected client in Notion settings. Notion MCP and OAuth details are documented in the [Notion MCP setup guide](https://developers.notion.com/guides/mcp/get-started-with-mcp) and [AI SDK MCP guide](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools).
+
 ## Security
 
 The `/api/chat` route requires a signed-in user and applies per-user token and conversation limits. Before putting it in front of real traffic you should still:
@@ -119,7 +171,7 @@ The route already validates the request body, restricts models to [lib/models.ts
 
 - [app/api/chat/route.ts](app/api/chat/route.ts) streams responses with `streamText`
 - [components/chat.tsx](components/chat.tsx) renders the conversation with `useChat` and shadcn chat primitives.
-- [tools/](tools) defines the tools — one file per tool (the filename is the model-facing tool name), composed in [tools/index.ts](tools/index.ts): public GitHub repository stats, the interactive `ask_user` questionnaire, the selectable GitHub App plugins, provider-native web search, and opt-in sandboxed Python execution.
+- [tools/](tools) defines the tools — one file per tool (the filename is the model-facing tool name), composed in [tools/index.ts](tools/index.ts): public GitHub repository stats, the interactive `ask_user` questionnaire, selectable GitHub App and Google Docs/Sheets plugins, dynamically discovered Notion MCP tools, provider-native web search, and opt-in sandboxed Python execution.
 
 ## Tool parts
 

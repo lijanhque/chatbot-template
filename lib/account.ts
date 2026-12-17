@@ -12,7 +12,7 @@ import {
 
 export const FREE_TIER = {
   plan: "free",
-  dailyTokenLimit: 1_000_000,
+  dailyTokenLimit: 20_000_000,
   dailyConversationLimit: 1_000,
 } as const
 

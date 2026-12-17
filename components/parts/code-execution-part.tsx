@@ -1,6 +1,7 @@
 "use client"
 
 import { type CodeExecutionToolPart } from "@/tools"
+import { Code2Icon } from "lucide-react"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceCollapsible,
@@ -22,7 +23,7 @@ export function CodeExecutionPart({
     return (
       <TraceLine status="error">
         <TraceIcon>
-          <StatusIcon status="error" />
+          <StatusIcon status="error" icon={Code2Icon} />
         </TraceIcon>
         <TraceTitle>Code execution failed: {part.errorText}</TraceTitle>
       </TraceLine>
@@ -33,7 +34,10 @@ export function CodeExecutionPart({
     return (
       <TraceLine status={isStreaming ? "running" : "pending"}>
         <TraceIcon>
-          <StatusIcon status={isStreaming ? "running" : undefined} />
+          <StatusIcon
+            status={isStreaming ? "running" : undefined}
+            icon={Code2Icon}
+          />
         </TraceIcon>
         <TraceTitle>
           {isStreaming ? "Running Python code" : "Python code"}
@@ -50,7 +54,10 @@ export function CodeExecutionPart({
       <TraceCollapsibleTrigger>
         <TraceLine status={failed ? "error" : undefined}>
           <TraceIcon>
-            <StatusIcon status={failed ? "error" : undefined} />
+            <StatusIcon
+              status={failed ? "error" : undefined}
+              icon={Code2Icon}
+            />
           </TraceIcon>
           <TraceTitle>
             Python {failed ? "execution failed" : "execution complete"}

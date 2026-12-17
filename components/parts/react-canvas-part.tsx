@@ -10,6 +10,7 @@ import {
   FileCodeIcon,
   FileDownIcon,
   GlobeIcon,
+  PanelsTopLeftIcon,
   XIcon,
 } from "lucide-react"
 
@@ -278,7 +279,10 @@ function runningLine(isStreaming: boolean, label: string) {
   return (
     <TraceLine status={isStreaming ? "running" : "pending"}>
       <TraceIcon>
-        <StatusIcon status={isStreaming ? "running" : undefined} />
+        <StatusIcon
+          status={isStreaming ? "running" : undefined}
+          icon={PanelsTopLeftIcon}
+        />
       </TraceIcon>
       <TraceTitle>{label}</TraceTitle>
     </TraceLine>
@@ -289,7 +293,7 @@ function errorLine(message: string, fallback: string) {
   return (
     <TraceLine status="error">
       <TraceIcon>
-        <StatusIcon status="error" />
+        <StatusIcon status="error" icon={PanelsTopLeftIcon} />
       </TraceIcon>
       <TraceTitle>{message || fallback}</TraceTitle>
     </TraceLine>
@@ -414,7 +418,7 @@ export function ReactCanvasPart({
     <>
       <TraceLine className="max-w-full">
         <TraceIcon>
-          <StatusIcon />
+          <StatusIcon icon={PanelsTopLeftIcon} />
         </TraceIcon>
         <TraceTitle>Canvas: {title}</TraceTitle>
       </TraceLine>

@@ -12,9 +12,11 @@ import { type TextMessagePart } from "@/tools"
 
 export function TextPart({
   part,
+  isStreaming = false,
   onQuestionSubmit,
 }: {
   part: TextMessagePart
+  isStreaming?: boolean
   onQuestionSubmit?: (answers: { question: string; answer: string }[]) => void
 }) {
   const questions = parseQuestionnaire(part.text)
@@ -28,7 +30,7 @@ export function TextPart({
   }
 
   return (
-    <div className="typeset typeset-docs">
+    <div className="typeset typeset-docs" aria-busy={isStreaming}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

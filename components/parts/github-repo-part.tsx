@@ -1,4 +1,5 @@
 import { type GithubRepoToolPart } from "@/tools"
+import { GitBranchIcon } from "lucide-react"
 import { StatusIcon } from "@/components/status-icon"
 import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block"
 import {
@@ -29,7 +30,10 @@ export function GithubRepoPart({
     return (
       <TraceLine status={isStreaming ? "running" : "error"}>
         <TraceIcon>
-          <StatusIcon status={isStreaming ? "running" : "error"} />
+          <StatusIcon
+            status={isStreaming ? "running" : "error"}
+            icon={GitBranchIcon}
+          />
         </TraceIcon>
         <TraceTitle>
           {isStreaming ? "Looking up" : "Failed to look up"} {repo}
@@ -48,7 +52,7 @@ export function GithubRepoPart({
         <TraceCollapsibleTrigger>
           <TraceLine status="error">
             <TraceIcon>
-              <StatusIcon status="error" />
+              <StatusIcon status="error" icon={GitBranchIcon} />
             </TraceIcon>
             <TraceTitle>Failed to look up {repo}</TraceTitle>
           </TraceLine>
@@ -69,7 +73,7 @@ export function GithubRepoPart({
       <TraceCollapsibleTrigger>
         <TraceLine>
           <TraceIcon>
-            <StatusIcon />
+            <StatusIcon icon={GitBranchIcon} />
           </TraceIcon>
           <TraceTitle>Looked up {repo}</TraceTitle>
           <TraceDescription>{formatCount(output.stars)} stars</TraceDescription>

@@ -17,15 +17,21 @@ import {
 } from "@/lib/code-execution"
 import { isParallelConfigured, getParallelTools } from "@/lib/parallel"
 import { vertex } from "@/lib/vertex"
+import {
+  getAiSdkDocsSearch,
+  getWebSearch,
+} from "./web_search"
+
+const MAX_RESEARCH_TASKS_PER_TURN = 6
 
 const RESEARCH_SUBAGENT_INSTRUCTIONS = `You are a rigorous research agent. Complete the task autonomously and return your findings as your final response. That final response IS the deliverable: it will be handed back to the orchestrating agent, so make it a complete, self-contained summary.
 
 How to work:
 - Break the task into sub-questions when useful.
-- Search broadly first with parallel_search, then narrow based on what you find. Use multiple different queries when the topic is ambiguous, fast-moving, comparative, or needs validation.
-- Use parallel_extract to read the full text of the most relevant pages when search excerpts are not enough; use its results to decide what to extract next.
+- Search broadly first using the configured search tools, then narrow based on what you find. Use different queries when the topic is ambiguous, fast-moving, comparative, or needs validation.
+- For AI SDK questions, use ai_sdk_docs_search when available to find current official documentation, then use extract_document to read the most relevant page. If that specialized tool is unavailable, query the official ai-sdk.dev domain with an available search tool.
+- Use parallel_extract to read the full text of relevant pages when available; use the results to decide what to extract next. Otherwise use extract_document for specific important URLs.
 - Cross-check important claims across multiple sources whenever possible. Prefer recent and primary sources for news, releases, product changes, pricing, benchmarks, and policy updates.
-- Use extract_document for a specific URL (official docs, articles, reports) when you need its full readable text.
 - If you have memory tools, search memory for what is already known about the user or topic before searching, and save durable new facts worth remembering.
 
 Final response requirements:
@@ -37,16 +43,31 @@ Final response requirements:
 - Do not fabricate facts, sources, timelines, quotes, or consensus. If a claim could not be verified, say so plainly.
 - Do not narrate your search steps; synthesize the findings.`
 
+const VERIFICATION_INSTRUCTIONS = `Verification phase:
+- Treat the supplied claims and cited sources as hypotheses, not established facts.
+- Independently search for evidence, prioritizing primary sources and sources independent of those already supplied.
+- For each important claim, report whether it is supported, contradicted, qualified, or still uncertain, and explain any material discrepancy.
+- Return sources actually consulted with titles and URLs. Do not repeat a claim as verified when evidence is unavailable.`
+
 export function createResearchTool(params: {
   userId: string
   codeExecutionEnabled?: boolean
   onUsage?: (tokens: number) => void
 }) {
   const { userId, codeExecutionEnabled = false, onUsage } = params
+  let researchTasksStarted = 0
+  const webSearch = getWebSearch()
+  const aiSdkDocsSearch = getAiSdkDocsSearch()
+  const parallelSearchAvailable = isParallelConfigured()
+  const searchDescription = [
+    webSearch ? "Exa web search" : undefined,
+    parallelSearchAvailable ? "Parallel web search and extraction" : undefined,
+  ]
+    .filter(Boolean)
+    .join(" and ")
 
   return tool({
-    description:
-      "Delegate a self-contained research task to a dedicated research subagent with web search, page extraction, and memory tools. Use this for web research, fact-finding, comparisons, and any question needing current or time-sensitive facts. Give the subagent one focused task; call it multiple times in parallel for independent sub-questions. It returns a complete summary with sources, which is all you will see — the raw search results stay with the subagent.",
+    description: `Delegate a self-contained research task to a dedicated subagent with ${searchDescription || "document extraction for supplied URLs"} and memory tools. Use this for web research, fact-finding, comparisons, and questions needing current or time-sensitive facts. Give the subagent one focused task; call it multiple times in parallel for independent sub-questions. Set phase to "verify" to independently check supplied claims and counter-evidence. It returns a complete summary with sources. At most ${MAX_RESEARCH_TASKS_PER_TURN} tasks can be delegated per Agent run.`,
     inputSchema: z.object({
       task: z
         .string()
@@ -59,13 +80,41 @@ export function createResearchTool(params: {
         .describe(
           "Relevant context to pass along: user constraints, preferences, or what has already been established"
         ),
+      phase: z
+        .enum(["research", "verify"])
+        .optional()
+        .describe(
+          "Use verify for an independent evidence check of important claims and supplied sources."
+        ),
     }),
-    execute: async function* ({ task, context }, { abortSignal }) {
+    execute: async function* (
+      { task, context, phase = "research" },
+      { abortSignal }
+    ) {
+      if (researchTasksStarted >= MAX_RESEARCH_TASKS_PER_TURN) {
+        throw new Error(
+          `The per-Agent-run research limit of ${MAX_RESEARCH_TASKS_PER_TURN} tasks has been reached.`
+        )
+      }
+      researchTasksStarted += 1
+
       const researchSubagent = new ToolLoopAgent({
         model: vertex.languageModel(RESEARCH_SUBAGENT_MODEL_ID),
-        instructions: RESEARCH_SUBAGENT_INSTRUCTIONS,
+        instructions: [
+          RESEARCH_SUBAGENT_INSTRUCTIONS,
+          phase === "verify" ? VERIFICATION_INSTRUCTIONS : undefined,
+          !searchDescription
+            ? "Web search is unavailable in this run. Do not claim that current facts were searched or verified; use extract_document only for URLs supplied in the task and state what remains unverified."
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         tools: {
           ...(isParallelConfigured() ? getParallelTools() : {}),
+          ...(webSearch ? { web_search: webSearch } : {}),
+          ...(aiSdkDocsSearch
+            ? { ai_sdk_docs_search: aiSdkDocsSearch }
+            : {}),
           ...(codeExecutionEnabled && isCodeExecutionConfigured()
             ? { executeCode: getCodeExecutionTool() }
             : {}),

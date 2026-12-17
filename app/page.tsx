@@ -33,6 +33,18 @@ export default async function Page({
         ? query.integrationError
         : "connected"
       : null
+  const googleConnectionResult =
+    query.integration === "google"
+      ? typeof query.integrationError === "string"
+        ? query.integrationError
+        : "connected"
+      : null
+  const notionConnectionResult =
+    query.integration === "notion"
+      ? typeof query.integrationError === "string"
+        ? query.integrationError
+        : "connected"
+      : null
   if (!session) {
     return (
       <Chat
@@ -40,6 +52,8 @@ export default async function Page({
         user={null}
         initialSuggestions={suggestions}
         githubConnectionResult={githubConnectionResult}
+        googleConnectionResult={googleConnectionResult}
+        notionConnectionResult={notionConnectionResult}
         parallelSearchConfigured={parallelSearchConfigured}
         codeExecutionConfigured={codeExecutionConfigured}
         agentModeConfigured={agentModeConfigured}
@@ -58,6 +72,8 @@ export default async function Page({
       models={MODELS}
       initialSuggestions={suggestions}
       githubConnectionResult={githubConnectionResult}
+      googleConnectionResult={googleConnectionResult}
+      notionConnectionResult={notionConnectionResult}
       parallelSearchConfigured={parallelSearchConfigured}
       codeExecutionConfigured={codeExecutionConfigured}
       agentModeConfigured={agentModeConfigured}

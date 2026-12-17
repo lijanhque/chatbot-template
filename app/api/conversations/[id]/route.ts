@@ -19,7 +19,12 @@ export async function GET(
     return Response.json({ error: "Invalid conversation ID." }, { status: 400 })
   }
 
-  const messages = await loadConversation(session.user.id, id)
+  const projectId = new URL(request.url).searchParams.get("projectId")
+  if (projectId && !idSchema.safeParse(projectId).success) {
+    return Response.json({ error: "Invalid project ID." }, { status: 400 })
+  }
+
+  const messages = await loadConversation(session.user.id, id, projectId)
   if (!messages) {
     return Response.json({ error: "Conversation not found." }, { status: 404 })
   }

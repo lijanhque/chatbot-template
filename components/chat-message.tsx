@@ -1,5 +1,7 @@
 "use client"
 
+import * as React from "react"
+
 import {
   type ChatMessagePart,
   type ChatUIMessage,
@@ -9,6 +11,8 @@ import { MessageActions } from "@/components/message-actions"
 import { AskUserPart } from "@/components/parts/ask-user-part"
 import { GithubRepoPart } from "@/components/parts/github-repo-part"
 import { GitHubPluginPart } from "@/components/parts/github-plugin-part"
+import { GooglePluginPart } from "@/components/parts/google-plugin-part"
+import { NotionPluginPart } from "@/components/parts/notion-plugin-part"
 import { ReasoningPart } from "@/components/parts/reasoning-part"
 import { ParallelWebPart } from "@/components/parts/parallel-web-part"
 import { ResearchPart } from "@/components/parts/research-part"
@@ -34,8 +38,24 @@ import {
 } from "@/components/ui/attachment"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Message, MessageContent } from "@/components/ui/message"
-import { Trace } from "@/components/ui/trace"
-import { ExternalLinkIcon, FileIcon } from "lucide-react"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace"
+import { StatusIcon } from "@/components/status-icon"
+import {
+  ExternalLinkIcon,
+  FileIcon,
+  InfinityIcon,
+  RouteIcon,
+  SparklesIcon,
+} from "lucide-react"
 
 type StepPart = Extract<
   ChatMessagePart,
@@ -51,6 +71,9 @@ type StepPart = Extract<
       | "tool-github_issues"
       | "tool-github_pull_requests"
       | "tool-github_repository"
+      | "tool-google_docs"
+      | "tool-google_sheets"
+      | "dynamic-tool"
       | "tool-research"
       | "tool-searchMemories"
       | "tool-addMemory"
@@ -66,15 +89,19 @@ export function ChatMessage({
   message,
   isStreaming = false,
   onRetry,
-  onGithubApproval,
+  onToolApproval,
   onQuestionSubmit,
 }: {
   message: ChatUIMessage
   isStreaming?: boolean
   onRetry?: () => void
-  onGithubApproval: (approvalId: string, approved: boolean) => void
+  onToolApproval: (approvalId: string, approved: boolean) => void
   onQuestionSubmit?: (answers: { question: string; answer: string }[]) => void
 }) {
+  const [traceOpenStates, setTraceOpenStates] = React.useState<
+    Record<number, boolean>
+  >({})
+
   if (message.role === "user") {
     const files = message.parts.filter((part) => part.type === "file")
     const text = message.parts
@@ -174,9 +201,47 @@ export function ChatMessage({
   return (
     <Message align="start">
       <MessageContent>
-        {blocks.map((block, index) =>
-          Array.isArray(block) ? (
-            <Trace key={index}>
+        {blocks.map((block, index) => {
+          const traceStep =
+            blocks.slice(0, index).filter(Array.isArray).length + 1
+          const hasToolCalls =
+            Array.isArray(block) &&
+            block.some((part) => part.type !== "reasoning")
+          return Array.isArray(block) ? (
+            <TraceCollapsible
+              key={index}
+              open={traceOpenStates[index] ?? isStreaming}
+              onOpenChange={(open) =>
+                setTraceOpenStates((current) => ({
+                  ...current,
+                  [index]: open,
+                }))
+              }
+              className="max-w-full"
+            >
+              <TraceCollapsibleTrigger>
+                <TraceLine>
+                  <TraceIcon>
+                    {isStreaming && hasToolCalls ? (
+                      <InfinityIcon className="tool-activity-infinity" />
+                    ) : (
+                      <RouteIcon />
+                    )}
+                  </TraceIcon>
+                  <TraceTitle>
+                    {isStreaming && hasToolCalls
+                      ? "Running tools..."
+                      : traceStep === 1
+                        ? "Tool activity"
+                        : `Step ${traceStep}`}
+                  </TraceTitle>
+                  <TraceDescription>
+                    {block.filter(isCompletedStep).length} of {block.length} done
+                  </TraceDescription>
+                </TraceLine>
+              </TraceCollapsibleTrigger>
+              <TraceCollapsibleContent className="flex flex-col gap-2">
+                <Trace>
               {block.map((part, partIndex) => {
                 switch (part.type) {
                   case "reasoning":
@@ -234,8 +299,44 @@ export function ChatMessage({
                       <GitHubPluginPart
                         key={part.toolCallId}
                         part={part}
-                        onApproval={onGithubApproval}
+                        onApproval={onToolApproval}
                       />
+                    )
+                  case "tool-google_docs":
+                  case "tool-google_sheets":
+                    return (
+                      <GooglePluginPart
+                        key={part.toolCallId}
+                        part={part}
+                        onApproval={onToolApproval}
+                      />
+                    )
+                  case "dynamic-tool":
+                    return part.toolName.startsWith("notion-") ? (
+                      <NotionPluginPart
+                        key={part.toolCallId}
+                        part={part}
+                        onApproval={onToolApproval}
+                      />
+                    ) : (
+                      <TraceLine
+                        key={part.toolCallId}
+                        status={part.state === "output-error" ? "error" : part.state === "output-available" ? undefined : "running"}
+                      >
+                        <TraceIcon>
+                          <StatusIcon
+                            status={part.state === "output-error" ? "error" : part.state === "output-available" ? undefined : "running"}
+                            icon={SparklesIcon}
+                          />
+                        </TraceIcon>
+                        <TraceTitle>
+                          {part.state === "output-available"
+                            ? `Used ${formatToolName(part.toolName)}`
+                            : part.state === "output-error"
+                              ? `Failed: ${formatToolName(part.toolName)}`
+                              : `Using ${formatToolName(part.toolName)}`}
+                        </TraceTitle>
+                      </TraceLine>
                     )
                   case "tool-research":
                     return (
@@ -296,15 +397,18 @@ export function ChatMessage({
                     )
                 }
               })}
-            </Trace>
+                </Trace>
+              </TraceCollapsibleContent>
+            </TraceCollapsible>
           ) : (
             <TextPart
               key={index}
               part={block}
+              isStreaming={isStreaming}
               onQuestionSubmit={onQuestionSubmit}
             />
           )
-        )}
+        })}
         {!isStreaming && <SourcesPart parts={message.parts} />}
         {!isStreaming && text && (
           <MessageActions text={text} onRetry={onRetry} />
@@ -341,6 +445,20 @@ function groupParts(parts: ChatMessagePart[]) {
   )
 }
 
+function isCompletedStep(part: StepPart) {
+  if (part.type === "reasoning") return part.state !== "streaming"
+  return part.state === "output-available" || part.state === "output-error"
+}
+
+function formatToolName(toolName: string) {
+  return toolName
+    .replace(/^tool[-_:]/, "")
+    .replace(/^tool[-_:]/, "")
+    .replace(/[-_:]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/\b\w/g, (character) => character.toUpperCase())
+}
+
 function isStepPart(part: ChatMessagePart): part is StepPart {
   // An unanswered question shows in the QuestionCard, not in the Trace.
   if (part.type === "tool-ask_user") {
@@ -357,6 +475,9 @@ function isStepPart(part: ChatMessagePart): part is StepPart {
     part.type === "tool-github_issues" ||
     part.type === "tool-github_pull_requests" ||
     part.type === "tool-github_repository" ||
+    part.type === "tool-google_docs" ||
+    part.type === "tool-google_sheets" ||
+    part.type === "dynamic-tool" ||
     part.type === "tool-research" ||
     part.type === "tool-searchMemories" ||
     part.type === "tool-addMemory" ||
