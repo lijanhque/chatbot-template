@@ -199,6 +199,7 @@ export const projects = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     memoryMode: text("memory_mode").notNull().default("sources"),
+    customInstructions: text("custom_instructions"),
     pluginIds: jsonb("plugin_ids").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

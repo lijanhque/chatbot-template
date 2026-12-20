@@ -17,10 +17,6 @@ import {
 } from "@/lib/code-execution"
 import { isParallelConfigured, getParallelTools } from "@/lib/parallel"
 import { vertex } from "@/lib/vertex"
-import {
-  getAiSdkDocsSearch,
-  getWebSearch,
-} from "./web_search"
 
 const MAX_RESEARCH_TASKS_PER_TURN = 6
 
@@ -29,7 +25,7 @@ const RESEARCH_SUBAGENT_INSTRUCTIONS = `You are a rigorous research agent. Compl
 How to work:
 - Break the task into sub-questions when useful.
 - Search broadly first using the configured search tools, then narrow based on what you find. Use different queries when the topic is ambiguous, fast-moving, comparative, or needs validation.
-- For AI SDK questions, use ai_sdk_docs_search when available to find current official documentation, then use extract_document to read the most relevant page. If that specialized tool is unavailable, query the official ai-sdk.dev domain with an available search tool.
+- For AI SDK questions, use parallel_search to find current official documentation on ai-sdk.dev, then use parallel_extract or extract_document to read the most relevant page.
 - Use parallel_extract to read the full text of relevant pages when available; use the results to decide what to extract next. Otherwise use extract_document for specific important URLs.
 - Cross-check important claims across multiple sources whenever possible. Prefer recent and primary sources for news, releases, product changes, pricing, benchmarks, and policy updates.
 - If you have memory tools, search memory for what is already known about the user or topic before searching, and save durable new facts worth remembering.
@@ -51,20 +47,20 @@ const VERIFICATION_INSTRUCTIONS = `Verification phase:
 
 export function createResearchTool(params: {
   userId: string
+  memoryNamespace?: string
   codeExecutionEnabled?: boolean
   onUsage?: (tokens: number) => void
 }) {
-  const { userId, codeExecutionEnabled = false, onUsage } = params
+  const {
+    userId,
+    memoryNamespace = userId,
+    codeExecutionEnabled = false,
+    onUsage,
+  } = params
   let researchTasksStarted = 0
-  const webSearch = getWebSearch()
-  const aiSdkDocsSearch = getAiSdkDocsSearch()
-  const parallelSearchAvailable = isParallelConfigured()
-  const searchDescription = [
-    webSearch ? "Exa web search" : undefined,
-    parallelSearchAvailable ? "Parallel web search and extraction" : undefined,
-  ]
-    .filter(Boolean)
-    .join(" and ")
+  const searchDescription = isParallelConfigured()
+    ? "Parallel web search and extraction"
+    : undefined
 
   return tool({
     description: `Delegate a self-contained research task to a dedicated subagent with ${searchDescription || "document extraction for supplied URLs"} and memory tools. Use this for web research, fact-finding, comparisons, and questions needing current or time-sensitive facts. Give the subagent one focused task; call it multiple times in parallel for independent sub-questions. Set phase to "verify" to independently check supplied claims and counter-evidence. It returns a complete summary with sources. At most ${MAX_RESEARCH_TASKS_PER_TURN} tasks can be delegated per Agent run.`,
@@ -110,21 +106,20 @@ export function createResearchTool(params: {
           .filter(Boolean)
           .join("\n\n"),
         tools: {
-          ...(isParallelConfigured() ? getParallelTools() : {}),
-          ...(webSearch ? { web_search: webSearch } : {}),
-          ...(aiSdkDocsSearch
-            ? { ai_sdk_docs_search: aiSdkDocsSearch }
-            : {}),
+          ...(searchDescription ? getParallelTools() : {}),
           ...(codeExecutionEnabled && isCodeExecutionConfigured()
             ? { executeCode: getCodeExecutionTool() }
             : {}),
           extract_document: extractDocument,
-          ...(isSupermemoryConfigured() ? getSupermemoryTools(userId) : {}),
+          ...(isSupermemoryConfigured()
+            ? getSupermemoryTools(memoryNamespace)
+            : {}),
         },
         stopWhen: isStepCount(25),
         maxRetries: 2,
-        // Subagent model is OpenRouter Meta Muse (see RESEARCH_SUBAGENT_MODEL_ID
-        // in lib/models.ts); reasoning option mirrors the main agent.
+        // Subagent model is OpenRouter NVIDIA Nemotron Nano (see
+        // RESEARCH_SUBAGENT_MODEL_ID in lib/models.ts); reasoning option
+        // mirrors the main agent.
         providerOptions: {
           openrouter: { reasoning: { effort: "medium" } },
         },

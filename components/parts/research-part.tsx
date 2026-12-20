@@ -24,6 +24,7 @@ import {
   TraceLine,
   TraceTitle,
   Trace,
+  ShimmerLine,
 } from "@/components/ui/trace"
 
 type NestedPart = {
@@ -111,17 +112,23 @@ export function ResearchPart({
 
   if (part.state !== "output-available") {
     return (
-      <TraceLine status={isStreaming ? "running" : "pending"}>
-        <TraceIcon>
-          <StatusIcon
-            status={isStreaming ? "running" : undefined}
-            icon={FlaskConicalIcon}
-          />
-        </TraceIcon>
-        <TraceTitle>
-          {isStreaming ? activeTitle : isVerification ? "Verify" : "Research"}
-          {task ? `: ${task}` : ""}
-        </TraceTitle>
+      <TraceLine status={isStreaming ? undefined : "pending"}>
+        {isStreaming ? (
+          <ShimmerLine />
+        ) : (
+          <>
+            <TraceIcon>
+              <StatusIcon
+                status={isStreaming ? "running" : undefined}
+                icon={FlaskConicalIcon}
+              />
+            </TraceIcon>
+            <TraceTitle>
+              {isStreaming ? activeTitle : isVerification ? "Verify" : "Research"}
+              {task ? `: ${task}` : ""}
+            </TraceTitle>
+          </>
+        )}
       </TraceLine>
     )
   }
@@ -134,20 +141,19 @@ export function ResearchPart({
   return (
     <TraceCollapsible>
       <TraceCollapsibleTrigger>
-        <TraceLine
-          status={isPreliminary && isStreaming ? "running" : undefined}
-        >
-          <TraceIcon>
-            <StatusIcon
-              status={isPreliminary && isStreaming ? "running" : undefined}
-              icon={FlaskConicalIcon}
-            />
-          </TraceIcon>
-          <TraceTitle>
-            {isPreliminary ? activeTitle : completedTitle}
-            {task ? `: ${task}` : ""}
-          </TraceTitle>
-        </TraceLine>
+        {isPreliminary && isStreaming ? (
+          <ShimmerLine />
+        ) : (
+          <TraceLine status={undefined}>
+            <TraceIcon>
+              <StatusIcon icon={FlaskConicalIcon} />
+            </TraceIcon>
+            <TraceTitle>
+              {isPreliminary ? activeTitle : completedTitle}
+              {task ? `: ${task}` : ""}
+            </TraceTitle>
+          </TraceLine>
+        )}
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="space-y-2">
         {toolLines.length > 0 && (
@@ -161,10 +167,16 @@ export function ResearchPart({
                     : undefined
               return (
                 <TraceLine key={line.name} status={status}>
-                  <TraceIcon>
-                    <StatusIcon status={status} icon={line.icon} />
-                  </TraceIcon>
-                  <TraceTitle>{line.label}</TraceTitle>
+                  {status === "running" ? (
+                    <ShimmerLine />
+                  ) : (
+                    <>
+                      <TraceIcon>
+                        <StatusIcon status={status} icon={line.icon} />
+                      </TraceIcon>
+                      <TraceTitle>{line.label}</TraceTitle>
+                    </>
+                  )}
                 </TraceLine>
               )
             })}

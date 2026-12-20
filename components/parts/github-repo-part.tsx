@@ -10,6 +10,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
+  ShimmerLine,
 } from "@/components/ui/trace"
 
 const formatCount = new Intl.NumberFormat("en", {
@@ -28,16 +29,19 @@ export function GithubRepoPart({
 
   if (part.state !== "output-available" && part.state !== "output-error") {
     return (
-      <TraceLine status={isStreaming ? "running" : "error"}>
-        <TraceIcon>
-          <StatusIcon
-            status={isStreaming ? "running" : "error"}
-            icon={GitBranchIcon}
-          />
-        </TraceIcon>
-        <TraceTitle>
-          {isStreaming ? "Looking up" : "Failed to look up"} {repo}
-        </TraceTitle>
+      <TraceLine status={isStreaming ? undefined : "error"}>
+        {isStreaming ? (
+          <ShimmerLine />
+        ) : (
+          <>
+            <TraceIcon>
+              <StatusIcon status="error" icon={GitBranchIcon} />
+            </TraceIcon>
+            <TraceTitle>
+              Failed to look up {repo}
+            </TraceTitle>
+          </>
+        )}
       </TraceLine>
     )
   }

@@ -15,6 +15,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
+  ShimmerLine,
 } from "@/components/ui/trace"
 
 export function ParallelWebPart({
@@ -58,18 +59,18 @@ export function ParallelWebPart({
   if (part.state !== "output-available") {
     return (
       <div className="min-w-0 space-y-1.5">
-        <TraceLine status={isStreaming ? "running" : "error"}>
-          <TraceIcon>
-            <StatusIcon
-              status={isStreaming ? "running" : "error"}
-              icon={ToolIcon}
-            />
-          </TraceIcon>
-          <TraceTitle>
-            {isStreaming ? "Searching the web" : "Search did not complete"}
-            {target && !isStreaming ? `: ${target}` : ""}
-          </TraceTitle>
-        </TraceLine>
+        {isStreaming ? (
+          <ShimmerLine />
+        ) : (
+          <TraceLine status="error">
+            <TraceIcon>
+              <StatusIcon status="error" icon={ToolIcon} />
+            </TraceIcon>
+            <TraceTitle>
+              Search did not complete{target ? `: ${target}` : ""}
+            </TraceTitle>
+          </TraceLine>
+        )}
         {inputs.length > 0 && <InputChips values={inputs} />}
       </div>
     )
@@ -94,39 +95,59 @@ export function ParallelWebPart({
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className="space-y-3">
         {inputs.length > 0 && <InputChips values={inputs} />}
-        {results.map((result) => {
-          const hostname = new URL(result.url).hostname
-          const excerpt = result.excerpts[0]
-          return (
-            <article
-              key={result.url}
-              className="min-w-0 space-y-1 border-b pb-3 last:border-0 last:pb-0"
-            >
-              <a
-                href={result.url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex min-w-0 items-center gap-1 text-sm font-medium hover:underline"
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {result.title || hostname}
-                </span>
-                <ArrowUpRightIcon
-                  className="size-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-              </a>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {hostname}
-              </p>
-              {excerpt && (
-                <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                  {excerpt}
-                </p>
-              )}
-            </article>
-          )
-        })}
+              {results.map((result) => {
+                const hostname = new URL(result.url).hostname
+                const excerpt = result.content
+                const imageUrl =
+                  (result as { image?: string }).image ??
+                  (result as { extras?: { imageLinks?: string[] } }).extras
+                    ?.imageLinks?.[0]
+                return (
+                  <article
+                    key={result.url}
+                    className="min-w-0 space-y-1 border-b pb-3 last:border-0 last:pb-0"
+                  >
+                    {imageUrl && safeHttpUrl(imageUrl) && (
+                      <a
+                        href={result.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block rounded-md border border-muted overflow-hidden"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imageUrl}
+                          alt={result.title ?? "Search result image"}
+                          className="aspect-square w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      </a>
+                    )}
+                    <a
+                      href={result.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex min-w-0 items-center gap-1 text-sm font-medium hover:underline"
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        {result.title || hostname}
+                      </span>
+                      <ArrowUpRightIcon
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </a>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {hostname}
+                    </p>
+                    {excerpt && (
+                      <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        {excerpt}
+                      </p>
+                    )}
+                  </article>
+                )
+              })}
       </TraceCollapsibleContent>
     </TraceCollapsible>
   )

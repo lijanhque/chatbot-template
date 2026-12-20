@@ -13,9 +13,10 @@ const updateProjectSchema = z
   .object({
     name: z.string().trim().min(1).max(80).optional(),
     memoryMode: z.enum(projectMemoryModes).optional(),
+    customInstructions: z.string().trim().max(4_000).nullable().optional(),
     pluginIds: z
       .array(z.enum(pluginIds))
-      .max(3)
+      .max(pluginIds.length)
       .refine((ids) => new Set(ids).size === ids.length)
       .optional(),
   })

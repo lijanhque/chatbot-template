@@ -1,7 +1,11 @@
 import { del } from "@vercel/blob"
 import { z } from "zod"
 
-import { deleteProjectSource, getProject } from "@/lib/projects"
+import {
+  deleteProjectSource,
+  getProject,
+  getProjectSourcePathname,
+} from "@/lib/projects"
 import { getSession } from "@/lib/session"
 
 const idSchema = z.string().uuid()
@@ -27,11 +31,21 @@ export async function DELETE(
     return Response.json({ error: "Project not found." }, { status: 404 })
   }
 
-  const source = await deleteProjectSource(session.user.id, projectId, sourceId)
-  if (!source) {
+  const pathname = await getProjectSourcePathname(
+    session.user.id,
+    projectId,
+    sourceId
+  )
+  if (!pathname) {
     return Response.json({ error: "Source not found." }, { status: 404 })
   }
 
-  await del(source.pathname).catch(() => undefined)
+  try {
+    await del(pathname)
+  } catch {
+    return Response.json({ error: "Unable to delete the source file from storage." }, { status: 502 })
+  }
+
+  await deleteProjectSource(session.user.id, projectId, sourceId)
   return Response.json({ deleted: true })
 }

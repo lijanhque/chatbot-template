@@ -2,7 +2,10 @@
 
 import * as React from "react"
 import { Dialog } from "@base-ui/react/dialog"
-import { FilePlus2, Puzzle, Trash2, X } from "lucide-react"
+import {
+  Puzzle,
+  X,
+} from "lucide-react"
 
 import { Chat } from "@/components/chat"
 import type { ConversationSummary } from "@/lib/chat-store"
@@ -70,6 +73,7 @@ export function ProjectWorkspace({
   const [pluginIds, setPluginIds] = React.useState<PluginId[]>(
     initialProject.pluginIds as PluginId[]
   )
+  const [activeTab, setActiveTab] = React.useState<"chats" | "sources">("chats")
   const [isUploading, setIsUploading] = React.useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false)
   const [removingSourceId, setRemovingSourceId] = React.useState<string | null>(null)
@@ -132,6 +136,7 @@ export function ProjectWorkspace({
         throw new Error(result.error ?? "Unable to upload source.")
       }
       setSources((current) => [result.source!, ...current])
+      setActiveTab("sources")
       setNotice("Source added to this project")
     } catch (uploadError) {
       setError(
@@ -178,20 +183,44 @@ export function ProjectWorkspace({
     void saveSettings({ pluginIds: next })
   }
 
+  function chooseSourceFile() {
+    setActiveTab("sources")
+    fileInput.current?.click()
+  }
+
   return (
     <>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".txt,.md,.markdown,.csv,.json,.pdf,.docx,.xlsx,.pptx"
+        className="hidden"
+        disabled={isUploading}
+        onChange={uploadSource}
+      />
       <Chat
         models={models}
         user={user}
         projectId={project.id}
         projectName={project.name}
         projectPluginIds={pluginIds}
+        onProjectSettingsOpen={() => setIsSettingsOpen(true)}
         initialSuggestions={initialSuggestions}
         initialConversations={initialConversations}
         initialUsage={initialUsage}
         parallelSearchConfigured={parallelSearchConfigured}
         codeExecutionConfigured={codeExecutionConfigured}
         agentModeConfigured={agentModeConfigured}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        sources={sources}
+        isUploading={isUploading}
+        projectError={error}
+        notice={notice}
+        removingSourceId={removingSourceId}
+        removeSource={removeSource}
+        chooseSourceFile={chooseSourceFile}
+        setIsSettingsOpen={setIsSettingsOpen}
       />
       <Dialog.Root open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
         <Dialog.Portal>
@@ -237,62 +266,6 @@ export function ProjectWorkspace({
                   <option value="sources">Project sources only</option>
                   <option value="project">Sources and chats in this project</option>
                 </select>
-              </section>
-
-              <section aria-labelledby="project-sources-title">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 id="project-sources-title" className="text-sm font-medium">
-                      Sources
-                    </h2>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Text, Markdown, CSV, or JSON files up to 2 MB.
-                    </p>
-                  </div>
-                  <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted">
-                    <FilePlus2 className="size-4" aria-hidden="true" />
-                    {isUploading ? "Uploading..." : "Add source"}
-                    <input
-                      ref={fileInput}
-                      type="file"
-                      accept=".txt,.md,.markdown,.csv,.json"
-                      className="sr-only"
-                      disabled={isUploading}
-                      onChange={uploadSource}
-                    />
-                  </label>
-                </div>
-                {sources.length === 0 ? (
-                  <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                    No sources added to this project.
-                  </p>
-                ) : (
-                  <ul className="divide-y rounded-md border">
-                    {sources.map((source) => (
-                      <li
-                        key={source.id}
-                        className="flex min-h-12 items-center gap-3 px-3 py-2"
-                      >
-                        <span className="min-w-0 flex-1 truncate text-sm">
-                          {source.name}
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {source.status === "ready" ? "Ready" : source.status}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Delete ${source.name}`}
-                          title="Delete source"
-                          disabled={removingSourceId === source.id}
-                          onClick={() => void removeSource(source.id)}
-                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </section>
 
               <section aria-labelledby="project-integrations-title">

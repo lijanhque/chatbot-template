@@ -89,7 +89,6 @@ pnpm start
 | `BLOB_READ_WRITE_TOKEN`  | For uploads            | Vercel Blob token used for chat attachments.                                                             |
 | `AI_GATEWAY_API_KEY`     | Local dev only          | AI Gateway API key. Not needed on Vercel deployments using OIDC.                                         |
 | `OPENROUTER_API_KEY`     | OpenRouter models only | API key used by the OpenRouter model choices.                                                            |
-| `EXA_API_KEY`            | Web search             | Optional server-only Exa API key for web search, including Agent mode's official AI SDK documentation search. |
 | `PARALLEL_API_KEY`       | Parallel web search     | Optional server-only key; enables the Parallel search toggle in the chat composer.                       |
 | `VERCEL_OIDC_TOKEN`      | Python code execution   | Server-only Vercel OIDC token used to create isolated Vercel Sandboxes.                                  |
 | `GITHUB_APP_ID`          | GitHub integration     | Numeric GitHub App ID; used to verify the app's installation.                                            |
@@ -101,7 +100,7 @@ pnpm start
 The model list lives in [lib/models.ts](lib/models.ts) — the first entry is the default model.
 
 Agent mode requires `OPENROUTER_API_KEY`. For current web research, configure
-`EXA_API_KEY` and/or `PARALLEL_API_KEY`; without either search provider, the
+`PARALLEL_API_KEY`; without it, the
 agent can still read specific URLs but will state that it could not search or
 verify current web sources. Agent mode keeps the existing token budget and
 bounded step limits, and caps research delegation at six worker tasks per
@@ -171,7 +170,7 @@ The route already validates the request body, restricts models to [lib/models.ts
 
 - [app/api/chat/route.ts](app/api/chat/route.ts) streams responses with `streamText`
 - [components/chat.tsx](components/chat.tsx) renders the conversation with `useChat` and shadcn chat primitives.
-- [tools/](tools) defines the tools — one file per tool (the filename is the model-facing tool name), composed in [tools/index.ts](tools/index.ts): public GitHub repository stats, the interactive `ask_user` questionnaire, selectable GitHub App and Google Docs/Sheets plugins, dynamically discovered Notion MCP tools, provider-native web search, and opt-in sandboxed Python execution.
+- [tools/](tools) defines the tools — one file per tool (the filename is the model-facing tool name), composed in [tools/index.ts](tools/index.ts): public GitHub repository stats, the interactive `ask_user` questionnaire, selectable GitHub App and Google Docs/Sheets plugins, dynamically discovered Notion MCP tools, Parallel web search, and opt-in sandboxed Python execution.
 
 ## Tool parts
 
@@ -182,7 +181,7 @@ Assistant messages are a list of typed parts. [components/chat-message.tsx](comp
 | `text`             | [text-part.tsx](components/parts/text-part.tsx)               | Markdown via react-markdown and shadcn/typeset.                                                                                              |
 | `tool-github_repo` | [github-repo-part.tsx](components/parts/github-repo-part.tsx) | A spinner while the lookup runs, then a linked stat line (stars, forks, language).                                                           |
 | GitHub App tools   | [github-plugin-part.tsx](components/parts/github-plugin-part.tsx) | Issue and pull request results, repository paths, and expandable source-file previews.                                                     |
-| `tool-web_search`  | [web-search-part.tsx](components/parts/web-search-part.tsx)   | A "Searching the web…" status while the search runs, then a persistent "Searched the web" line per search.                                   |
+| `tool-parallel_search` / `tool-parallel_extract` | [parallel-web-part.tsx](components/parts/parallel-web-part.tsx) | Parallel search results and page extraction, including source links and excerpts.                                 |
 | `tool-ask_user`    | [ask-user-part.tsx](components/parts/ask-user-part.tsx)       | The answered questions inline. Pending questions render in [question-card.tsx](components/question-card.tsx), pinned to the scroller bottom. |
 | `source-url`       | [sources-part.tsx](components/parts/sources-part.tsx)         | Web search citations, deduped into a "Searched N websites" drawer once the message finishes streaming.                                       |
 

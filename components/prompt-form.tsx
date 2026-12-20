@@ -6,21 +6,18 @@ import {
   AppWindowIcon,
   ArrowUpIcon,
   BotIcon,
-  BlocksIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleDotIcon,
   FileIcon,
-  FilePlus2Icon,
   FolderGit2Icon,
   GitPullRequestIcon,
-  PlusIcon,
-  PanelsTopLeftIcon,
+  GlobeIcon,
   SearchIcon,
-  SquareIcon,
   TerminalIcon,
   XIcon,
+  Loader2,
 } from "lucide-react"
 import type { FileUIPart } from "ai"
 import { Dialog } from "@base-ui/react/dialog"
@@ -35,8 +32,10 @@ import {
 import type { SimpleIcon } from "simple-icons"
 
 import { type GatewayModel } from "@/lib/models"
+import { cn } from "@/lib/utils"
 import { type PluginId } from "@/tools"
 import { ModelSelect } from "@/components/model-select"
+import { ToolDrawer, ToolDrawerTrigger } from "@/components/parts/tool-drawer"
 import { Button } from "@/components/ui/button"
 import {
   Attachment,
@@ -47,16 +46,6 @@ import {
   AttachmentTitle,
 } from "@/components/ui/attachment"
 import { Input } from "@/components/ui/input"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   InputGroup,
   InputGroupAddon,
@@ -370,6 +359,9 @@ export function PromptForm({
   parallelSearchEnabled,
   parallelSearchConfigured,
   onParallelSearchEnabledChange,
+  webSearchEnabled,
+  webSearchConfigured,
+  onWebSearchEnabledChange,
   codeExecutionEnabled,
   codeExecutionConfigured,
   onCodeExecutionEnabledChange,
@@ -399,6 +391,9 @@ export function PromptForm({
   parallelSearchEnabled: boolean
   parallelSearchConfigured: boolean
   onParallelSearchEnabledChange: (enabled: boolean) => void
+  webSearchEnabled: boolean
+  webSearchConfigured: boolean
+  onWebSearchEnabledChange: (enabled: boolean) => void
   codeExecutionEnabled: boolean
   codeExecutionConfigured: boolean
   onCodeExecutionEnabledChange: (enabled: boolean) => void
@@ -414,6 +409,7 @@ export function PromptForm({
     files: FileUIPart[],
     pluginIds: PluginId[],
     parallelSearchEnabled: boolean,
+    webSearchEnabled: boolean,
     codeExecutionEnabled: boolean,
     agentMode: boolean,
     canvasEnabled: boolean
@@ -422,6 +418,7 @@ export function PromptForm({
 }) {
   const router = useRouter()
   const [input, setInput] = React.useState("")
+  const [toolDrawerOpen, setToolDrawerOpen] = React.useState(false)
   const [pendingFiles, setPendingFiles] = React.useState<PendingAttachment[]>(
     []
   )
@@ -444,9 +441,7 @@ export function PromptForm({
     PluginId[]
   >([])
   const selectedPluginIds = selectedPluginIdsProp ?? localSelectedPluginIds
-  const setSelectedPluginIds = (
-    update: React.SetStateAction<PluginId[]>
-  ) => {
+  const setSelectedPluginIds = (update: React.SetStateAction<PluginId[]>) => {
     const next =
       typeof update === "function" ? update(selectedPluginIds) : update
     if (onSelectedPluginIdsChange) {
@@ -486,12 +481,11 @@ export function PromptForm({
       ? getNotionConnectionError(notionConnectionResult)
       : ""
   )
-  const [notionConnectionNotice, setNotionConnectionNotice] =
-    React.useState(
-      notionConnectionResult === "connected"
-        ? "Notion is connected. Select the Notion workspace tool below."
-        : ""
-    )
+  const [notionConnectionNotice, setNotionConnectionNotice] = React.useState(
+    notionConnectionResult === "connected"
+      ? "Notion is connected. Select the Notion workspace tool below."
+      : ""
+  )
   const [googleConnectionError, setGoogleConnectionError] = React.useState(
     googleConnectionResult && googleConnectionResult !== "connected"
       ? getGoogleConnectionError(googleConnectionResult)
@@ -711,6 +705,7 @@ export function PromptForm({
       completedFiles,
       selectedPluginIds,
       parallelSearchEnabled,
+      webSearchEnabled,
       codeExecutionEnabled,
       agentModeEnabled,
       canvasEnabled
@@ -812,9 +807,7 @@ export function PromptForm({
       }
 
       setNotionConnection(null)
-      setSelectedPluginIds((current) =>
-        current.filter((id) => id !== "notion")
-      )
+      setSelectedPluginIds((current) => current.filter((id) => id !== "notion"))
       setNotionConnectionNotice(
         "Notion was disconnected from this app. Remove the app in Notion settings to revoke its authorization."
       )
@@ -1033,355 +1026,196 @@ export function PromptForm({
 
   return (
     <form onSubmit={handleSubmit}>
-      <div className={isBusy ? "tool-streaming-frame" : undefined}>
-      <InputGroup
-        className={isBusy ? "border-transparent bg-background" : undefined}
-      >
-        {pendingFiles.length > 0 && (
-          <AttachmentGroup className="w-full flex-wrap px-2.5 pt-2">
-            {pendingFiles.map((attachment) => {
-              const isImage = attachment.mediaType.startsWith("image/")
-              // Local preview while uploading, Vercel Blob URL afterwards.
-              const src = attachment.url ?? attachment.previewUrl
-              return (
-                <Attachment
-                  key={attachment.id}
-                  state={
-                    attachment.status === "uploading" ? "uploading" : "done"
-                  }
-                  size="sm"
-                  className="max-w-56"
-                >
-                  <AttachmentMedia variant={isImage && src ? "image" : "icon"}>
-                    {isImage && src ? (
-                      // Blob URLs are not covered by next.config remotePatterns
-                      // validation in all cases, so use a plain img element.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={src}
-                        alt={attachment.filename}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <FileIcon aria-hidden="true" />
-                    )}
-                  </AttachmentMedia>
-                  <AttachmentContent>
-                    <AttachmentTitle>{attachment.filename}</AttachmentTitle>
-                  </AttachmentContent>
-                  <AttachmentAction
-                    type="button"
-                    aria-label={`Remove ${attachment.filename}`}
-                    onClick={() => removePendingAttachment(attachment.id)}
-                  >
-                    <XIcon />
-                  </AttachmentAction>
-                </Attachment>
-              )
-            })}
-          </AttachmentGroup>
-        )}
-        {selectedPluginIds.length > 0 && (
-          <div className="flex w-full flex-wrap gap-1.5 px-3 pt-2">
-            {pluginTools
-              .filter((plugin) => selectedPluginIds.includes(plugin.id))
-              .map((plugin) => {
-                const Icon = plugin.icon
+      <div className={cn(isBusy && "input-streaming-frame")}>
+        <InputGroup className={cn(isBusy && "bg-background shadow-sm")}>
+          {pendingFiles.length > 0 && (
+            <AttachmentGroup className="w-full flex-wrap px-2.5 pt-2">
+              {pendingFiles.map((attachment) => {
+                const isImage = attachment.mediaType.startsWith("image/")
+                // Local preview while uploading, Vercel Blob URL afterwards.
+                const src = attachment.url ?? attachment.previewUrl
                 return (
-                <span
-                  key={plugin.id}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 px-2 py-1 text-xs"
-                >
-                  <Icon aria-hidden="true" className="size-3.5 text-primary" />
-                  {plugin.name}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${plugin.name}`}
-                    className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                    onClick={() => togglePlugin(plugin.id)}
+                  <Attachment
+                    key={attachment.id}
+                    state={
+                      attachment.status === "uploading" ? "uploading" : "done"
+                    }
+                    size="sm"
+                    className="max-w-56"
                   >
-                    <XIcon aria-hidden="true" className="size-3" />
-                  </button>
-                </span>
+                    <AttachmentMedia
+                      variant={isImage && src ? "image" : "icon"}
+                    >
+                      {isImage && src ? (
+                        // Blob URLs are not covered by next.config remotePatterns
+                        // validation in all cases, so use a plain img element.
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={src}
+                          alt={attachment.filename}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <FileIcon aria-hidden="true" />
+                      )}
+                    </AttachmentMedia>
+                    <AttachmentContent>
+                      <AttachmentTitle>{attachment.filename}</AttachmentTitle>
+                    </AttachmentContent>
+                    <AttachmentAction
+                      type="button"
+                      aria-label={`Remove ${attachment.filename}`}
+                      onClick={() => removePendingAttachment(attachment.id)}
+                    >
+                      <XIcon />
+                    </AttachmentAction>
+                  </Attachment>
                 )
               })}
-          </div>
-        )}
-        {parallelSearchEnabled && (
-          <div className="flex w-full items-center gap-2 px-3 pt-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
-              <SearchIcon
-                aria-hidden="true"
-                className="size-3.5 text-primary"
-              />
-              Parallel web search active
-              <button
-                type="button"
-                aria-label="Disable Parallel web search"
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => onParallelSearchEnabledChange(false)}
-              >
-                <XIcon aria-hidden="true" className="size-3" />
-              </button>
-            </span>
-          </div>
-        )}
-        {agentModeEnabled && (
-          <div className="flex w-full items-center gap-2 px-3 pt-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
-              <BotIcon aria-hidden="true" className="size-3.5 text-primary" />
-              Agent mode · Meta Muse
-              <button
-                type="button"
-                aria-label="Disable Agent mode"
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => onAgentModeEnabledChange(false)}
-              >
-                <XIcon aria-hidden="true" className="size-3" />
-              </button>
-            </span>
-          </div>
-        )}
-        {codeExecutionEnabled && (
-          <div className="flex w-full items-center gap-2 px-3 pt-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
-              <TerminalIcon
-                aria-hidden="true"
-                className="size-3.5 text-primary"
-              />
-              Python execution active
-              <button
-                type="button"
-                aria-label="Disable Python code execution"
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => onCodeExecutionEnabledChange(false)}
-              >
-                <XIcon aria-hidden="true" className="size-3" />
-              </button>
-            </span>
-          </div>
-        )}
-        {canvasEnabled && (
-          <div className="flex w-full items-center gap-2 px-3 pt-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2 py-1 text-xs">
-              <AppWindowIcon
-                aria-hidden="true"
-                className="size-3.5 text-primary"
-              />
-              Canvas active
-              <button
-                type="button"
-                aria-label="Disable Canvas mode"
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => onCanvasEnabledChange(false)}
-              >
-                <XIcon aria-hidden="true" className="size-3" />
-              </button>
-            </span>
-          </div>
-        )}
-        <InputGroupTextarea
-          placeholder={
-            agentModeEnabled
-              ? "Give the agent a research task…"
-              : canvasEnabled
-                ? "Describe the React component to build in Canvas…"
-                : "Send a message…"
-          }
-          className="p-3.5"
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault()
-              handleSubmit()
-            }
-          }}
-        />
-        <InputGroupAddon align="block-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <InputGroupButton
-                  type="button"
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label="Add attachments or tools"
-                  disabled={isBusy || isUploading}
-                >
-                  <PlusIcon />
-                </InputGroupButton>
-              }
-            />
-            <DropdownMenuContent side="top" className="w-72 p-1.5">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="px-2 pt-2 text-[10px] font-semibold tracking-[0.14em] uppercase">
-                  Assistant
-                </DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  className="items-start py-2.5"
-                  checked={agentModeEnabled}
-                  disabled={!agentModeConfigured}
-                  onCheckedChange={(checked) =>
-                    onAgentModeEnabledChange(checked)
-                  }
-                >
-                  <BotIcon
-                    aria-hidden="true"
-                    className="mt-0.5 text-violet-500"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">Agent mode</span>
-                    <span className="text-xs leading-snug text-muted-foreground">
-                      Multi-step research and tool use
-                      {!agentModeConfigured && " · needs configuration"}
-                    </span>
-                  </span>
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator className="my-1" />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="px-2 pt-1 text-[10px] font-semibold tracking-[0.14em] uppercase">
-                  Tools
-                </DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  className="items-start py-2.5"
-                  checked={parallelSearchEnabled}
-                  disabled={!parallelSearchConfigured}
-                  onCheckedChange={(checked) =>
-                    onParallelSearchEnabledChange(checked)
-                  }
-                >
-                  <SearchIcon
-                    aria-hidden="true"
-                    className="mt-0.5 text-sky-500"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">Web search</span>
-                    <span className="text-xs leading-snug text-muted-foreground">
-                      Search the web in parallel
-                      {!parallelSearchConfigured && " · needs configuration"}
-                    </span>
-                  </span>
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  className="items-start py-2.5"
-                  checked={codeExecutionEnabled}
-                  disabled={!codeExecutionConfigured}
-                  onCheckedChange={(checked) =>
-                    onCodeExecutionEnabledChange(checked)
-                  }
-                >
-                  <TerminalIcon
-                    aria-hidden="true"
-                    className="mt-0.5 text-emerald-500"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">Python execution</span>
-                    <span className="text-xs leading-snug text-muted-foreground">
-                      Run calculations and code
-                      {!codeExecutionConfigured && " · needs configuration"}
-                    </span>
-                  </span>
-                </DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem
-                  className="items-start py-2.5"
-                  checked={canvasEnabled}
-                  onCheckedChange={(checked) => onCanvasEnabledChange(checked)}
-                >
-                  <PanelsTopLeftIcon
-                    aria-hidden="true"
-                    className="mt-0.5 text-fuchsia-500"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">Canvas</span>
-                    <span className="text-xs leading-snug text-muted-foreground">
-                      Build an interactive preview
-                    </span>
-                  </span>
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator className="my-1" />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="px-2 pt-1 text-[10px] font-semibold tracking-[0.14em] uppercase">
-                  Add to chat
-                </DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() =>
-                    userId ? fileInputRef.current?.click() : onRequireAuth()
-                  }
-                  className="items-start py-2.5"
-                >
-                  <FilePlus2Icon
-                    aria-hidden="true"
-                    className="mt-0.5 text-amber-500"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">Upload files</span>
-                    <span className="text-xs leading-snug text-muted-foreground">
-                      Add images and documents
-                    </span>
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => onPluginDialogOpenChange(true)}
-                  className="items-start py-2.5"
-                >
-                  <BlocksIcon
-                    aria-hidden="true"
-                    className="mt-0.5 text-indigo-500"
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-medium">Connected apps</span>
-                    <span className="text-xs leading-snug text-muted-foreground">
-                      Manage GitHub, Google, and Notion tools
-                    </span>
-                  </span>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <ModelSelect
-            models={models}
-            value={model}
-            onValueChange={onModelChange}
-            disabled={agentModeEnabled}
-            disabledTitle="Agent mode uses Meta Muse Ember 1.1"
-          />
-          {isBusy ? (
-            <InputGroupButton
-              type="button"
-              size="icon-sm"
-              variant="outline"
-              aria-label="Stop generating"
-              className="ml-auto"
-              onClick={onStop}
-            >
-              <SquareIcon />
-            </InputGroupButton>
-          ) : (
-            <InputGroupButton
-              type="submit"
-              size="icon-sm"
-              variant="default"
-              aria-label="Send message"
-              className="ml-auto"
-              disabled={
-                isUploading ||
-                (!input.trim() &&
-                  completedFiles.length === 0 &&
-                  selectedPluginIds.length === 0)
-              }
-            >
-              <ArrowUpIcon />
-            </InputGroupButton>
+            </AttachmentGroup>
           )}
-        </InputGroupAddon>
-      </InputGroup>
+          {(selectedPluginIds.length > 0 || parallelSearchEnabled || webSearchEnabled || agentModeEnabled || codeExecutionEnabled || canvasEnabled) && (
+            <div className="flex w-full flex-wrap items-center gap-2 px-3 pt-3" aria-label="Active tools and apps">
+              <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Active</span>
+              {pluginTools
+                .filter((plugin) => selectedPluginIds.includes(plugin.id))
+                .map((plugin) => {
+                  const Icon = plugin.icon
+                  return (
+                    <span key={plugin.id} className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 text-xs font-medium text-foreground">
+                      <Icon aria-hidden="true" className="size-3.5 text-primary" />
+                      {plugin.name}
+                      <button type="button" aria-label={`Remove ${plugin.name}`} className="ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground" onClick={() => togglePlugin(plugin.id)}>
+                        <XIcon aria-hidden="true" className="size-3" />
+                      </button>
+                    </span>
+                  )
+                })}
+              {parallelSearchEnabled && (
+                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/[0.07] px-2.5 text-xs font-medium">
+                  <GlobeIcon aria-hidden="true" className="size-3.5 text-sky-500" /> Web search
+                  <button type="button" aria-label="Disable web search" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onParallelSearchEnabledChange(false)}><XIcon className="size-3" /></button>
+                </span>
+              )}
+              {webSearchEnabled && (
+                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-orange-500/20 bg-orange-500/[0.07] px-2.5 text-xs font-medium">
+                  <SearchIcon aria-hidden="true" className="size-3.5 text-orange-500" /> Firecrawl
+                  <button type="button" aria-label="Disable Firecrawl search" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onWebSearchEnabledChange(false)}><XIcon className="size-3" /></button>
+                </span>
+              )}
+              {agentModeEnabled && (
+                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-2.5 text-xs font-medium">
+                  <BotIcon aria-hidden="true" className="size-3.5 text-violet-500" /> Agent
+                  <button type="button" aria-label="Disable agent mode" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onAgentModeEnabledChange(false)}><XIcon className="size-3" /></button>
+                </span>
+              )}
+              {codeExecutionEnabled && (
+                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 text-xs font-medium">
+                  <TerminalIcon aria-hidden="true" className="size-3.5 text-emerald-500" /> Python
+                  <button type="button" aria-label="Disable Python execution" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onCodeExecutionEnabledChange(false)}><XIcon className="size-3" /></button>
+                </span>
+              )}
+              {canvasEnabled && (
+                <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-fuchsia-500/20 bg-fuchsia-500/[0.07] px-2.5 text-xs font-medium">
+                  <AppWindowIcon aria-hidden="true" className="size-3.5 text-fuchsia-500" /> Canvas
+                  <button type="button" aria-label="Disable Canvas" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onCanvasEnabledChange(false)}><XIcon className="size-3" /></button>
+                </span>
+              )}
+            </div>
+          )}
+          <InputGroupTextarea
+            placeholder={
+              agentModeEnabled
+                ? "Give the agent a research task…"
+                : canvasEnabled
+                  ? "Describe the React component to build in Canvas…"
+                  : "Send a message…"
+            }
+            className="p-3.5"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              // @ opens the tool and connected-app drawer without inserting a stray character.
+              if (event.key === "@" && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault()
+                setToolDrawerOpen(true)
+                return
+              }
+              // Keep the familiar Enter-to-send behavior; Shift+Enter inserts a newline.
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault()
+                handleSubmit()
+              }
+              if (event.key === "Escape" && toolDrawerOpen) {
+                setToolDrawerOpen(false)
+              }
+            }}
+          />
+          <InputGroupAddon align="block-end">
+            <ToolDrawerTrigger onOpenChange={setToolDrawerOpen} />
+            <ModelSelect
+              models={models}
+              value={model}
+              onValueChange={onModelChange}
+              disabled={agentModeEnabled}
+              disabledTitle="Agent mode uses NVIDIA Nemotron Nano"
+            />
+            {isBusy ? (
+              <InputGroupButton
+                type="button"
+                size="icon-sm"
+                variant="outline"
+                aria-label="Stop generating"
+                className="ml-auto"
+                onClick={onStop}
+              >
+                <Loader2 className="animate-spin" />
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                type="submit"
+                size="icon-sm"
+                variant="default"
+                aria-label="Send message"
+                className="ml-auto"
+                disabled={
+                  isUploading ||
+                  (!input.trim() &&
+                    completedFiles.length === 0 &&
+                    selectedPluginIds.length === 0)
+                }
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
+          </InputGroupAddon>
+          <ToolDrawer
+            open={toolDrawerOpen}
+            onOpenChange={setToolDrawerOpen}
+            parallelSearchEnabled={parallelSearchEnabled}
+            parallelSearchConfigured={parallelSearchConfigured}
+            onParallelSearchEnabledChange={onParallelSearchEnabledChange}
+            webSearchEnabled={webSearchEnabled}
+            webSearchConfigured={webSearchConfigured}
+            onWebSearchEnabledChange={onWebSearchEnabledChange}
+            codeExecutionEnabled={codeExecutionEnabled}
+            codeExecutionConfigured={codeExecutionConfigured}
+            onCodeExecutionEnabledChange={onCodeExecutionEnabledChange}
+            canvasEnabled={canvasEnabled}
+            onCanvasEnabledChange={onCanvasEnabledChange}
+            agentModeEnabled={agentModeEnabled}
+            agentModeConfigured={agentModeConfigured}
+            onAgentModeEnabledChange={onAgentModeEnabledChange}
+            onUploadFiles={() =>
+              userId ? fileInputRef.current?.click() : onRequireAuth()
+            }
+            onManageApps={() => onPluginDialogOpenChange(true)}
+          />
+        </InputGroup>
       </div>
       <input
         ref={fileInputRef}
@@ -1864,9 +1698,9 @@ export function PromptForm({
                           <p className="mb-3 text-xs text-muted-foreground">
                             Notion MCP OAuth needs BETTER_AUTH_SECRET and a
                             trusted app origin. BETTER_AUTH_URL is recommended;
-                            trusted Codespaces and local origins can be
-                            detected automatically. No Notion client
-                            credentials are required.
+                            trusted Codespaces and local origins can be detected
+                            automatically. No Notion client credentials are
+                            required.
                           </p>
                         )}
                       {notionConnectionNotice && (

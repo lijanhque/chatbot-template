@@ -8,3 +8,6 @@ allowBuilds:
   unrs-resolver: true
   msw: false
   esbuild: true
+  tesseract.js: true
+  '@mongodb-js/zstd': true
+  node-liblzma: false

@@ -43,7 +43,7 @@ Tool behavior requirements:
 
 export const AGENT_TOOLS_PROMPT = `Additional Agent-mode tools:
 - research: delegate focused tasks to a research subagent. It exposes configured web-search providers and page extraction; use parallel calls for independent tasks and a \`verify\` task for corroboration. The per-turn worker limit is enforced by the tool.
-- web_search (when available): search the current web for quick lookups. Search results are evidence, not proof; extract important primary-source pages before relying on them.
+- parallel_search (when available): search the current web for quick lookups. Search results are evidence, not proof; extract important primary-source pages before relying on them.
 - extract_document: fetch a specific URL (article, docs page, report) and read its full text. Use it to go beyond search snippets — especially for official documentation and any page that matters to the answer.
 - executeCode (when available): run self-contained Python for calculations, data transformations, or simulations whose correctness benefits from execution. Never use it for network access, files, or credentials.
 - generate_file: when the user wants a deliverable they can keep (report document, data export, structured data), compose the full content and create a downloadable file (Markdown, text, JSON, CSV, or HTML). Tell the user what file was created only after the tool confirms success.
@@ -52,6 +52,7 @@ export const AGENT_TOOLS_PROMPT = `Additional Agent-mode tools:
 - present_report: for substantial research findings, present the structured report card (summary, confidence, sections, sources) as the final step.`
 
 export const SUPERMEMORY_PROMPT = `Supermemory long-term memory is available through the searchMemories and addMemory tools, scoped to this user. Before researching, search memory for relevant facts the user has established previously (preferences, projects, constraints) and use them. When the user shares a durable fact worth remembering across conversations, save it with addMemory. Do not save secrets or transient details.`
+export const PROJECT_SUPERMEMORY_PROMPT = `Supermemory is available through searchMemories and addMemory, scoped only to this project. Search this project's memory before acting, and save durable project decisions, constraints, and facts with addMemory. Never save secrets or transient details, and never search or write account-wide memory.`
 
 type AgentTools = ReturnType<typeof getTools>
 
@@ -61,7 +62,11 @@ export function createAgentModeAgent(params: {
   maxOutputTokens: number
   supermemoryConfigured: boolean
   parallelSearchEnabled: boolean
+  webSearchEnabled: boolean
   codeExecutionEnabled: boolean
+  modelId?: string
+  pluginToolNames?: string[]
+  dynamicTools?: Record<string, unknown>
   canvasEnabled?: boolean
 }) {
   const {
@@ -70,20 +75,42 @@ export function createAgentModeAgent(params: {
     maxOutputTokens,
     supermemoryConfigured,
     parallelSearchEnabled,
+    webSearchEnabled,
     codeExecutionEnabled,
+    modelId = AGENT_MODEL_ID,
+    pluginToolNames = [],
+    dynamicTools = {},
     canvasEnabled = false,
   } = params
 
+  const enabledPlugins = new Set(pluginToolNames)
   const agentTools = {
-    research: tools.research,
     ask_user: tools.ask_user,
+    github_repo: tools.github_repo,
+    research: tools.research,
+    ...(enabledPlugins.has("github_issues")
+      ? { github_issues: tools.github_issues }
+      : {}),
+    ...(enabledPlugins.has("github_pull_requests")
+      ? { github_pull_requests: tools.github_pull_requests }
+      : {}),
+    ...(enabledPlugins.has("github_repository")
+      ? { github_repository: tools.github_repository }
+      : {}),
+    ...(enabledPlugins.has("google_docs")
+      ? { google_docs: tools.google_docs }
+      : {}),
+    ...(enabledPlugins.has("google_sheets")
+      ? { google_sheets: tools.google_sheets }
+      : {}),
+    ...dynamicTools,
     ...(parallelSearchEnabled && tools.parallel_search && tools.parallel_extract
       ? {
           parallel_search: tools.parallel_search,
           parallel_extract: tools.parallel_extract,
         }
       : {}),
-    ...(tools.web_search ? { web_search: tools.web_search } : {}),
+    ...(webSearchEnabled && tools.web_search ? { web_search: tools.web_search } : {}),
     extract_document: tools.extract_document,
     generate_file: tools.generate_file,
     create_canvas: tools.create_canvas,
@@ -101,7 +128,7 @@ export function createAgentModeAgent(params: {
   }
 
   return new ToolLoopAgent({
-    model: vertex.languageModel(AGENT_MODEL_ID),
+    model: vertex.languageModel(modelId),
     instructions,
     tools: agentTools,
     // Same Canvas steering as normal chat (see app/api/chat/route.ts):

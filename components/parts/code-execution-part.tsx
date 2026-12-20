@@ -10,6 +10,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
+  ShimmerLine,
 } from "@/components/ui/trace"
 
 export function CodeExecutionPart({
@@ -32,16 +33,17 @@ export function CodeExecutionPart({
 
   if (part.state !== "output-available") {
     return (
-      <TraceLine status={isStreaming ? "running" : "pending"}>
-        <TraceIcon>
-          <StatusIcon
-            status={isStreaming ? "running" : undefined}
-            icon={Code2Icon}
-          />
-        </TraceIcon>
-        <TraceTitle>
-          {isStreaming ? "Running Python code" : "Python code"}
-        </TraceTitle>
+      <TraceLine status={isStreaming ? undefined : "pending"}>
+        {isStreaming ? (
+          <ShimmerLine />
+        ) : (
+          <>
+            <TraceIcon>
+              <StatusIcon icon={Code2Icon} />
+            </TraceIcon>
+            <TraceTitle>Python code</TraceTitle>
+          </>
+        )}
       </TraceLine>
     )
   }

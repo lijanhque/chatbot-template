@@ -7,6 +7,7 @@ import { ensureAccountRecords, getAccountUsage } from "@/lib/account"
 import { listConversations } from "@/lib/chat-store"
 import { getFreshPromptSuggestions } from "@/lib/prompt-suggestions"
 import { isParallelConfigured } from "@/lib/parallel"
+import { isWebSearchConfigured } from "@/tools/web_search"
 import { isCodeExecutionConfigured } from "@/lib/code-execution"
 import { isAgentModeConfigured } from "@/lib/vertex"
 import { getSession } from "@/lib/session"
@@ -24,6 +25,7 @@ export default async function Page({
   const session = await getSession(await headers())
   const suggestions = getFreshPromptSuggestions()
   const parallelSearchConfigured = isParallelConfigured()
+  const webSearchConfigured = isWebSearchConfigured()
   const codeExecutionConfigured = isCodeExecutionConfigured()
   const agentModeConfigured = isAgentModeConfigured()
   const query = await searchParams
@@ -55,6 +57,7 @@ export default async function Page({
         googleConnectionResult={googleConnectionResult}
         notionConnectionResult={notionConnectionResult}
         parallelSearchConfigured={parallelSearchConfigured}
+        webSearchConfigured={webSearchConfigured}
         codeExecutionConfigured={codeExecutionConfigured}
         agentModeConfigured={agentModeConfigured}
       />
@@ -75,6 +78,7 @@ export default async function Page({
       googleConnectionResult={googleConnectionResult}
       notionConnectionResult={notionConnectionResult}
       parallelSearchConfigured={parallelSearchConfigured}
+      webSearchConfigured={webSearchConfigured}
       codeExecutionConfigured={codeExecutionConfigured}
       agentModeConfigured={agentModeConfigured}
       user={{
