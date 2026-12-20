@@ -1099,7 +1099,7 @@ export function PromptForm({
               )}
               {webSearchEnabled && (
                 <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-orange-500/20 bg-orange-500/[0.07] px-2.5 text-xs font-medium">
-                  <SearchIcon aria-hidden="true" className="size-3.5 text-orange-500" /> Firecrawl
+                  <SearchIcon aria-hidden="true" className="size-3.5 text-orange-500" /> Web search (Firecrawl)
                   <button type="button" aria-label="Disable Firecrawl search" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onWebSearchEnabledChange(false)}><XIcon className="size-3" /></button>
                 </span>
               )}
