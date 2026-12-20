@@ -13,6 +13,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
+  ShimmerLine,
 } from "@/components/ui/trace"
 
 export function ReasoningPart({
@@ -28,19 +29,21 @@ export function ReasoningPart({
   const running = isStreaming && part.state === "streaming"
   const status = running ? "running" : undefined
 
-  const line = (
-    <TraceLine status={status}>
-      <TraceIcon>
-        <StatusIcon status={status} icon={BrainCircuitIcon} />
-      </TraceIcon>
-      <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
-      {!running && duration !== undefined && (
-        <TraceDescription>
-          {Math.max(1, Math.round(duration / 1000))}s
-        </TraceDescription>
-      )}
-    </TraceLine>
-  )
+  const line = running
+    ? <ShimmerLine />
+    : (
+        <TraceLine status={status}>
+          <TraceIcon>
+            <StatusIcon status={status} icon={BrainCircuitIcon} />
+          </TraceIcon>
+          <TraceTitle>{running ? "Thinking" : "Thought"}</TraceTitle>
+          {!running && duration !== undefined && (
+            <TraceDescription>
+              {Math.max(1, Math.round(duration / 1000))}s
+            </TraceDescription>
+          )}
+        </TraceLine>
+      )
 
   if (!part.text) {
     return line

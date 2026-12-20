@@ -15,6 +15,7 @@ import { GooglePluginPart } from "@/components/parts/google-plugin-part"
 import { NotionPluginPart } from "@/components/parts/notion-plugin-part"
 import { ReasoningPart } from "@/components/parts/reasoning-part"
 import { ParallelWebPart } from "@/components/parts/parallel-web-part"
+import { WebSearchPart } from "@/components/parts/web-search-part"
 import { ResearchPart } from "@/components/parts/research-part"
 import {
   CanvasPart,
@@ -27,7 +28,6 @@ import { CodeExecutionPart } from "@/components/parts/code-execution-part"
 import { ReactCanvasPart } from "@/components/parts/react-canvas-part"
 import { SourcesPart } from "@/components/parts/sources-part"
 import { TextPart } from "@/components/parts/text-part"
-import { WebSearchPart } from "@/components/parts/web-search-part"
 import {
   Attachment,
   AttachmentAction,
@@ -64,9 +64,9 @@ type StepPart = Extract<
       | "reasoning"
       | "tool-github_repo"
       | "tool-ask_user"
-      | "tool-web_search"
       | "tool-parallel_search"
       | "tool-parallel_extract"
+      | "tool-web_search"
       | "tool-executeCode"
       | "tool-github_issues"
       | "tool-github_pull_requests"
@@ -208,18 +208,18 @@ export function ChatMessage({
             Array.isArray(block) &&
             block.some((part) => part.type !== "reasoning")
           return Array.isArray(block) ? (
-            <TraceCollapsible
-              key={index}
-              open={traceOpenStates[index] ?? isStreaming}
-              onOpenChange={(open) =>
-                setTraceOpenStates((current) => ({
-                  ...current,
-                  [index]: open,
-                }))
-              }
-              className="max-w-full"
-            >
-              <TraceCollapsibleTrigger>
+              <TraceCollapsible
+                key={index}
+                open={traceOpenStates[index] ?? isStreaming}
+                onOpenChange={(open) =>
+                  setTraceOpenStates((current) => ({
+                    ...current,
+                    [index]: open,
+                  }))
+                }
+                className="max-w-full"
+              >
+                <TraceCollapsibleTrigger>
                 <TraceLine>
                   <TraceIcon>
                     {isStreaming && hasToolCalls ? (
@@ -232,7 +232,7 @@ export function ChatMessage({
                     {isStreaming && hasToolCalls
                       ? "Running tools..."
                       : traceStep === 1
-                        ? "Tool activity"
+                        ? "Taking Steps"
                         : `Step ${traceStep}`}
                   </TraceTitle>
                   <TraceDescription>
@@ -267,18 +267,18 @@ export function ChatMessage({
                     )
                   case "tool-ask_user":
                     return <AskUserPart key={part.toolCallId} part={part} />
-                  case "tool-web_search":
+                  case "tool-parallel_search":
+                  case "tool-parallel_extract":
                     return (
-                      <WebSearchPart
+                      <ParallelWebPart
                         key={part.toolCallId}
                         part={part}
                         isStreaming={isStreaming}
                       />
                     )
-                  case "tool-parallel_search":
-                  case "tool-parallel_extract":
+                  case "tool-web_search":
                     return (
-                      <ParallelWebPart
+                      <WebSearchPart
                         key={part.toolCallId}
                         part={part}
                         isStreaming={isStreaming}
@@ -468,9 +468,9 @@ function isStepPart(part: ChatMessagePart): part is StepPart {
   return (
     part.type === "reasoning" ||
     part.type === "tool-github_repo" ||
-    part.type === "tool-web_search" ||
     part.type === "tool-parallel_search" ||
     part.type === "tool-parallel_extract" ||
+    part.type === "tool-web_search" ||
     part.type === "tool-executeCode" ||
     part.type === "tool-github_issues" ||
     part.type === "tool-github_pull_requests" ||

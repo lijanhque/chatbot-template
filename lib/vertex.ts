@@ -35,6 +35,10 @@ export const vertex = customProvider({
     "openrouter-nvidia-nano-free": openrouter(
       "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
     ),
+    "openrouter-glm-latest-free": openrouter("~z-ai/glm-latest:free"),
+    "openrouter-nvidia-lightning-free": openrouter(
+      "nvidia/nemotron-3.5-lightning:free"
+    ),
     "openrouter-liquid-free": openrouter("liquid/lfm-3-1.7b:free"),
     "openrouter-muse-ember-free": openrouter("meta/muse-ember-1.1:free"),
   },

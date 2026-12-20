@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "cn"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
@@ -30,7 +31,13 @@ export function TextPart({
   }
 
   return (
-    <div className="typeset typeset-docs" aria-busy={isStreaming}>
+    <div
+      className={cn(
+        "typeset typeset-docs",
+        isStreaming && "input-streaming-shimmer",
+      )}
+      aria-busy={isStreaming}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -49,6 +56,9 @@ export function TextPart({
       >
         {part.text}
       </ReactMarkdown>
+      {isStreaming && (
+        <span className="streaming-caret" aria-hidden="true" />
+      )}
     </div>
   )
 }

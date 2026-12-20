@@ -1,10 +1,11 @@
 import { del } from "@vercel/blob"
 import { putUserFile } from "@/lib/blob"
 import { getProject, listProjectSources, saveProjectSource } from "@/lib/projects"
+import { extractProjectSourceText } from "@/lib/project-source-extraction"
 import { getSession } from "@/lib/session"
 import { z } from "zod"
 
-const MAX_SOURCE_SIZE_BYTES = 2 * 1024 * 1024
+const MAX_SOURCE_SIZE_BYTES = 25 * 1024 * 1024
 const projectIdSchema = z.string().uuid()
 const sourceTypes: Record<string, string> = {
   txt: "text/plain",
@@ -12,6 +13,10 @@ const sourceTypes: Record<string, string> = {
   markdown: "text/markdown",
   csv: "text/csv",
   json: "application/json",
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
 function safeFilename(name: string) {
@@ -76,7 +81,7 @@ export async function POST(
     return Response.json({ error: "Choose a non-empty source file." }, { status: 400 })
   }
   if (file.size > MAX_SOURCE_SIZE_BYTES) {
-    return Response.json({ error: "Source files must be 2 MB or smaller." }, { status: 413 })
+    return Response.json({ error: "Source files must be 25 MB or smaller." }, { status: 413 })
   }
 
   const filename = safeFilename(file.name)
@@ -84,14 +89,25 @@ export async function POST(
   const contentType = sourceTypes[extension]
   if (!contentType) {
     return Response.json(
-      { error: "Project sources currently support TXT, Markdown, CSV, and JSON files." },
+      { error: "Project sources support TXT, Markdown, CSV, JSON, PDF, DOCX, XLSX, and PPTX files." },
       { status: 415 }
     )
   }
 
-  const extractedText = await file.text()
+  let extractedText: string
+  try {
+    extractedText = await extractProjectSourceText(file, extension)
+  } catch {
+    return Response.json(
+      { error: "We couldn't read text from this file. Scanned-image PDFs are not supported yet." },
+      { status: 422 }
+    )
+  }
   if (!extractedText.trim()) {
-    return Response.json({ error: "The source file contains no readable text." }, { status: 400 })
+    return Response.json(
+      { error: "This source contains no searchable text. Try a text-based file or PDF." },
+      { status: 422 }
+    )
   }
 
   let blob: Awaited<ReturnType<typeof putUserFile>>

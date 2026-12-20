@@ -40,6 +40,14 @@ export const MODELS = [
   },
   { id: "openrouter-liquid-free", name: "OpenRouter LiquidAI LFM3 (Free)" },
   {
+    id: "openrouter-glm-latest-free",
+    name: "OpenRouter GLM Latest (Free)",
+  },
+  {
+    id: "openrouter-nvidia-lightning-free",
+    name: "OpenRouter NVIDIA Nemotron 3.5 Lightning (Free)",
+  },
+  {
     id: "openrouter-muse-ember-free",
     name: "OpenRouter Meta Muse Ember 1.1 (Free)",
   },
@@ -47,11 +55,12 @@ export const MODELS = [
 
 export const DEFAULT_MODEL = MODELS[0].id
 
-export const AGENT_MODEL_ID = "openrouter-muse-ember-free"
-// The research subagent runs on OpenRouter only (no Groq): it uses the same
-// Meta Muse Ember 1.1 model as the main agent, so Agent mode needs just
-// OPENROUTER_API_KEY.
-export const RESEARCH_SUBAGENT_MODEL_ID = AGENT_MODEL_ID
+export const AGENT_MODEL_ID = "openrouter-nvidia-nano-free"
+export const PROJECT_AGENT_MODEL_ID = "openrouter-nvidia-lightning-free"
+export const PROJECT_AGENT_MODEL_NAME = "vertexAgent"
+// The main Agent-mode agent runs on NVIDIA Nemotron Nano via OpenRouter.
+// The research subagent runs on NVIDIA Nemotron 3.5 Lightning for sub-agent tasks.
+export const RESEARCH_SUBAGENT_MODEL_ID = PROJECT_AGENT_MODEL_ID
 
 export interface GatewayModel {
   id: string

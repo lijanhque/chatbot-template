@@ -65,6 +65,15 @@ function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
+function ShimmerLine({ className }: { className?: string }) {
+  return (
+    <TraceLine className={cn("shimmer rounded-lg p-2", className)}>
+      <div className="h-3 w-1/3 rounded shimmer" />
+      <div className="mt-1 h-3 w-2/3 rounded shimmer" />
+    </TraceLine>
+  )
+}
+
 function TraceDescription({
   className,
   ...props
@@ -159,4 +168,5 @@ export {
   TraceCollapsible,
   TraceCollapsibleTrigger,
   TraceCollapsibleContent,
+  ShimmerLine,
 }

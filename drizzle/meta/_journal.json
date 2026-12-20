@@ -50,6 +50,13 @@
       "when": 1797439282586,
       "tag": "0006_chunky_dreadnoughts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797499873464,
+      "tag": "0007_luxuriant_luckman",
+      "breakpoints": true
     }
   ]
 }

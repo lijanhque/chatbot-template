@@ -15,7 +15,7 @@ import { createGenerateFileTool } from "./generate_file"
 import { presentReport } from "./present_report"
 import { createResearchTool } from "./research"
 import { getSupermemoryTools } from "./supermemory"
-import { getWebSearch } from "./web_search"
+import { getWebSearch, isWebSearchConfigured } from "./web_search"
 import { createGoogleDocsTool } from "./google_docs"
 import { createGoogleSheetsTool } from "./google_sheets"
 import { getParallelTools, isParallelConfigured } from "@/lib/parallel"
@@ -41,29 +41,19 @@ type ChatTools = typeof baseTools & {
   create_react_canvas: CreateReactCanvasTool
   present_report: typeof presentReport
 } & {
-  web_search?: NonNullable<ReturnType<typeof getWebSearch>>
+  web_search?: ReturnType<typeof getWebSearch>
   parallel_search?: ReturnType<typeof getParallelTools>["parallel_search"]
   parallel_extract?: ReturnType<typeof getParallelTools>["parallel_extract"]
   executeCode: ReturnType<typeof getCodeExecutionTool>
 }
 
-export const githubPluginIds = [
-  "github-issues",
-  "github-pull-requests",
-  "github-repositories",
-] as const
-
-export const googlePluginIds = ["google-docs", "google-sheets"] as const
-
-export const notionPluginIds = ["notion"] as const
-
-export const pluginIds = [
-  ...githubPluginIds,
-  ...googlePluginIds,
-  ...notionPluginIds,
-] as const
-
-export type PluginId = (typeof pluginIds)[number]
+export {
+  githubPluginIds,
+  googlePluginIds,
+  notionPluginIds,
+  pluginIds,
+} from "./client"
+export type { PluginId } from "./client"
 
 export function getTools(
   modelId: string,
@@ -71,9 +61,9 @@ export function getTools(
   options?: {
     codeExecutionEnabled?: boolean
     onAgentUsage?: (tokens: number) => void
+    memoryNamespace?: string
   }
 ): ChatTools {
-  const webSearch = getWebSearch()
   const parallelTools = isParallelConfigured() ? getParallelTools() : {}
   return {
     ...baseTools,
@@ -84,10 +74,11 @@ export function getTools(
     google_sheets: createGoogleSheetsTool(userId),
     research: createResearchTool({
       userId,
+      memoryNamespace: options?.memoryNamespace,
       codeExecutionEnabled: options?.codeExecutionEnabled,
       onUsage: options?.onAgentUsage,
     }),
-    ...getSupermemoryTools(userId),
+    ...getSupermemoryTools(options?.memoryNamespace ?? userId),
     extract_document: extractDocument,
     generate_file: createGenerateFileTool(userId),
     create_canvas: createCanvas,
@@ -95,8 +86,8 @@ export function getTools(
     create_react_canvas: createReactCanvasTool(),
     present_report: presentReport,
     ...parallelTools,
+    ...(isWebSearchConfigured() ? { web_search: getWebSearch() } : {}),
     executeCode: getCodeExecutionTool(),
-    ...(webSearch ? { web_search: webSearch } : {}),
   }
 }
 

@@ -25,6 +25,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
+  ShimmerLine,
 } from "@/components/ui/trace"
 import {
   DownloadIcon,
@@ -41,10 +42,11 @@ import {
 } from "lucide-react"
 
 function runningLine(isStreaming: boolean, label: string, icon: LucideIcon) {
+  if (isStreaming) return <ShimmerLine />
   return (
-    <TraceLine status={isStreaming ? "running" : "pending"}>
+    <TraceLine status="pending">
       <TraceIcon>
-        <StatusIcon status={isStreaming ? "running" : undefined} icon={icon} />
+        <StatusIcon icon={icon} />
       </TraceIcon>
       <TraceTitle>{label}</TraceTitle>
     </TraceLine>

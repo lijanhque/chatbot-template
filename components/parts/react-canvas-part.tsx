@@ -31,7 +31,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { TraceLine, TraceIcon, TraceTitle } from "@/components/ui/trace"
+import {
+  TraceLine,
+  TraceIcon,
+  TraceTitle,
+  ShimmerLine,
+} from "@/components/ui/trace"
 import { cn } from "@/lib/utils"
 
 const REACT_VERSION = "19.3.0"
@@ -276,13 +281,11 @@ async function compileReactPreview(
 }
 
 function runningLine(isStreaming: boolean, label: string) {
+  if (isStreaming) return <ShimmerLine />
   return (
-    <TraceLine status={isStreaming ? "running" : "pending"}>
+    <TraceLine status="pending">
       <TraceIcon>
-        <StatusIcon
-          status={isStreaming ? "running" : undefined}
-          icon={PanelsTopLeftIcon}
-        />
+        <StatusIcon icon={PanelsTopLeftIcon} />
       </TraceIcon>
       <TraceTitle>{label}</TraceTitle>
     </TraceLine>

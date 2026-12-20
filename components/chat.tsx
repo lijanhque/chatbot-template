@@ -25,6 +25,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react"
+import { GridFullWaveLoader } from "@/components/ui/grid-full-wave-loader";
 
 import { AGENT_MODEL_ID, type GatewayModel } from "@/lib/models"
 import {
@@ -97,6 +98,16 @@ type ChatUsage = {
   dailyConversationLimit: number
 }
 
+type ProjectSource = {
+  id: string
+  name: string
+  contentType: string
+  status: string
+  createdAt: string
+}
+
+type ProjectTab = "chats" | "sources"
+
 export function Chat({
   models,
   user,
@@ -110,8 +121,20 @@ export function Chat({
   googleConnectionResult,
   notionConnectionResult,
   parallelSearchConfigured = false,
+  webSearchConfigured = false,
   codeExecutionConfigured = false,
   agentModeConfigured = false,
+  onProjectSettingsOpen,
+  activeTab,
+  onTabChange,
+  sources,
+  isUploading,
+  projectError,
+  notice,
+  removingSourceId,
+  removeSource,
+  chooseSourceFile,
+  setIsSettingsOpen,
 }: {
   models: GatewayModel[]
   user: ChatUser | null
@@ -125,8 +148,20 @@ export function Chat({
   googleConnectionResult?: string | null
   notionConnectionResult?: string | null
   parallelSearchConfigured?: boolean
+  webSearchConfigured?: boolean
   codeExecutionConfigured?: boolean
   agentModeConfigured?: boolean
+  onProjectSettingsOpen?: () => void
+  activeTab?: ProjectTab
+  onTabChange?: (tab: ProjectTab) => void
+  sources?: ProjectSource[]
+  isUploading?: boolean
+  projectError?: string
+  notice?: string
+  removingSourceId?: string | null
+  removeSource?: (sourceId: string) => void
+  chooseSourceFile?: () => void
+  setIsSettingsOpen?: (open: boolean) => void
 }) {
   const router = useRouter()
   const [model, setModel] = React.useState(models[0]?.id ?? "")
@@ -149,6 +184,8 @@ export function Chat({
     projectPluginIds
   )
   const [parallelSearchEnabled, setParallelSearchEnabled] =
+    React.useState(false)
+  const [webSearchEnabled, setWebSearchEnabled] =
     React.useState(false)
   const [codeExecutionEnabled, setCodeExecutionEnabled] = React.useState(false)
   const [agentModeEnabled, setAgentModeEnabled] = React.useState(false)
@@ -190,6 +227,7 @@ export function Chat({
           ...(projectId ? { projectId } : {}),
           pluginIds: activePluginIds,
           parallelSearchEnabled,
+          webSearchEnabled,
           codeExecutionEnabled,
           canvasEnabled,
         },
@@ -218,6 +256,7 @@ export function Chat({
     askUserFirst = false,
     pluginIds = activePluginIds,
     useParallelSearch = parallelSearchEnabled,
+    useWebSearch = webSearchEnabled,
     useCodeExecution = codeExecutionEnabled,
     useAgentMode = agentModeEnabled,
     useCanvas = canvasEnabled
@@ -252,6 +291,7 @@ export function Chat({
           ...(projectId ? { projectId } : {}),
           pluginIds,
           parallelSearchEnabled: useParallelSearch,
+          webSearchEnabled: useWebSearch,
           codeExecutionEnabled: useCodeExecution,
           canvasEnabled: useCanvas,
           ...(askUserFirst ? { askUserFirst: true } : {}),
@@ -279,6 +319,7 @@ export function Chat({
           ...(projectId ? { projectId } : {}),
           pluginIds: activePluginIds,
           parallelSearchEnabled,
+          webSearchEnabled,
           codeExecutionEnabled,
           canvasEnabled,
         },
@@ -782,7 +823,13 @@ export function Chat({
                             <Trace>
                               <TraceLine>
                                 <TraceIcon>
-                                  <Sparkles className="size-4" />
+                                  <GridFullWaveLoader
+                                        dotSize={2}
+                                              gap={2}
+                                                    speed={2.6}
+                                                        color="#c0c0c0"
+                                                                bloom
+                                                                                                />
                                 </TraceIcon>
                                 <TraceTitle>Working</TraceTitle>
                               </TraceLine>
@@ -843,6 +890,8 @@ export function Chat({
               notionConnectionResult={notionConnectionResult}
               parallelSearchEnabled={parallelSearchEnabled}
               parallelSearchConfigured={parallelSearchConfigured}
+              webSearchEnabled={webSearchEnabled}
+              webSearchConfigured={webSearchConfigured}
               codeExecutionEnabled={codeExecutionEnabled}
               codeExecutionConfigured={codeExecutionConfigured}
               agentModeEnabled={agentModeEnabled}
@@ -852,6 +901,7 @@ export function Chat({
               onCanvasEnabledChange={setCanvasEnabled}
               onCodeExecutionEnabledChange={setCodeExecutionEnabled}
               onParallelSearchEnabledChange={setParallelSearchEnabled}
+              onWebSearchEnabledChange={setWebSearchEnabled}
               isPluginDialogOpen={isPluginDialogOpen}
               onPluginDialogOpenChange={(open) => setIsPluginDialogOpen(open)}
               onSubmit={(
@@ -859,6 +909,7 @@ export function Chat({
                 files,
                 pluginIds,
                 useParallelSearch,
+                useWebSearch,
                 useCodeExecution,
                 useAgentMode,
                 useCanvas
@@ -869,6 +920,7 @@ export function Chat({
                   false,
                   pluginIds,
                   useParallelSearch,
+                  useWebSearch,
                   useCodeExecution,
                   useAgentMode,
                   useCanvas

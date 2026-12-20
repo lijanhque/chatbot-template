@@ -17,6 +17,7 @@ export type ProjectRecord = {
   id: string
   name: string
   memoryMode: ProjectMemoryMode
+  customInstructions: string | null
   pluginIds: string[]
   updatedAt: string
 }
@@ -27,6 +28,7 @@ export async function listProjects(userId: string): Promise<ProjectRecord[]> {
       id: projects.id,
       name: projects.name,
       memoryMode: projects.memoryMode,
+      customInstructions: projects.customInstructions,
       pluginIds: projects.pluginIds,
       updatedAt: projects.updatedAt,
     })
@@ -43,6 +45,7 @@ export async function getProject(userId: string, projectId: string) {
       id: projects.id,
       name: projects.name,
       memoryMode: projects.memoryMode,
+      customInstructions: projects.customInstructions,
       pluginIds: projects.pluginIds,
       updatedAt: projects.updatedAt,
     })
@@ -65,6 +68,7 @@ export async function createProject(
       id: projects.id,
       name: projects.name,
       memoryMode: projects.memoryMode,
+      customInstructions: projects.customInstructions,
       pluginIds: projects.pluginIds,
       updatedAt: projects.updatedAt,
     })
@@ -78,6 +82,7 @@ export async function updateProject(
   updates: {
     name?: string
     memoryMode?: ProjectMemoryMode
+    customInstructions?: string | null
     pluginIds?: string[]
   }
 ) {
@@ -89,6 +94,7 @@ export async function updateProject(
       id: projects.id,
       name: projects.name,
       memoryMode: projects.memoryMode,
+      customInstructions: projects.customInstructions,
       pluginIds: projects.pluginIds,
       updatedAt: projects.updatedAt,
     })
@@ -151,8 +157,27 @@ export async function deleteProjectSource(
         eq(projectSources.id, sourceId)
       )
     )
-    .returning({ pathname: projectSources.pathname })
+    .returning({ id: projectSources.id })
   return source ?? null
+}
+
+export async function getProjectSourcePathname(
+  userId: string,
+  projectId: string,
+  sourceId: string
+) {
+  const [source] = await db
+    .select({ pathname: projectSources.pathname })
+    .from(projectSources)
+    .where(
+      and(
+        eq(projectSources.userId, userId),
+        eq(projectSources.projectId, projectId),
+        eq(projectSources.id, sourceId)
+      )
+    )
+    .limit(1)
+  return source?.pathname ?? null
 }
 
 export async function getProjectContext(
@@ -237,12 +262,15 @@ function selectRelevantText(
       )
       return { ...document, text, score }
     })
-    .filter((document) => document.text.trim() && (terms.length === 0 || document.score > 0))
+    .filter((document) => document.text.trim())
     .sort((left, right) => right.score - left.score)
+  const matching = ranked.some((document) => document.score > 0)
+    ? ranked.filter((document) => document.score > 0)
+    : ranked
 
   let remaining = maxCharacters
   const excerpts: string[] = []
-  for (const document of ranked) {
+  for (const document of matching) {
     if (remaining <= 0 || excerpts.length >= 5) break
     const text = document.text.slice(0, Math.min(2_000, remaining)).trim()
     if (!text) continue
@@ -257,6 +285,7 @@ function toProjectRecord(project: {
   id: string
   name: string
   memoryMode: string
+  customInstructions: string | null
   pluginIds: string[]
   updatedAt: Date
 }): ProjectRecord {
