@@ -3,13 +3,10 @@ import { headers } from "next/headers"
 
 import { MODELS } from "@/lib/models"
 import { Chat } from "@/components/chat"
-import { ensureAccountRecords, getAccountUsage } from "@/lib/account"
-import { listConversations } from "@/lib/chat-store"
 import { getFreshPromptSuggestions } from "@/lib/prompt-suggestions"
 import { isParallelConfigured } from "@/lib/parallel"
 import { isCodeExecutionConfigured } from "@/lib/code-execution"
 import { isAgentModeConfigured } from "@/lib/vertex"
-import { getSession } from "@/lib/session"
 
 export const metadata: Metadata = {
   title: "Vertix",
@@ -21,7 +18,10 @@ export default async function Page({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
-  const session = await getSession(await headers())
+  const session =
+    process.env.BETTER_AUTH_SECRET && process.env.DATABASE_URL
+      ? await (await import("@/lib/session")).getSession(await headers())
+      : null
   const suggestions = getFreshPromptSuggestions()
   const parallelSearchConfigured = isParallelConfigured()
   const codeExecutionConfigured = isCodeExecutionConfigured()
@@ -60,6 +60,9 @@ export default async function Page({
       />
     )
   }
+
+  const [{ ensureAccountRecords, getAccountUsage }, { listConversations }] =
+    await Promise.all([import("@/lib/account"), import("@/lib/chat-store")])
 
   await ensureAccountRecords(session.user.id)
   const [conversations, usage] = await Promise.all([
