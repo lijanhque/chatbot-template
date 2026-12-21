@@ -1,6 +1,41 @@
+
 {
-    "recommendations": [
-        "google.google-antigravity",
-        "esbenp.prettier-vscode"
-    ]
+  "recommendations": [
+    // Core development
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "editorconfig.editorconfig",
+
+    // Next.js, React and TypeScript
+    "bradlc.vscode-tailwindcss",
+    "dsznajder.es7-react-js-snippets",
+    "formulahendry.auto-rename-tag",
+    "christian-kohler.path-intellisense",
+    "yoavbls.pretty-ts-errors",
+
+    // Database
+    "Prisma.prisma",
+    "mtxr.sqltools",
+    "mtxr.sqltools-driver-pg",
+
+    // AI coding agents
+    "GitHub.copilot",
+    "GitHub.copilot-chat",
+    "Anthropic.claude-code",
+    "openai.chatgpt",
+
+    // Git and code quality
+    "eamodio.gitlens",
+    "usernamehw.errorlens",
+    "streetsidesoftware.code-spell-checker",
+
+    // Testing and API development
+    "ms-playwright.playwright",
+    "humao.rest-client",
+
+    // Infrastructure
+    "ms-azuretools.vscode-docker",
+    "github.vscode-github-actions",
+    "redhat.vscode-yaml"
+  ]
 }
