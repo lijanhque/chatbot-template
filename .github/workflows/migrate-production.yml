@@ -1,3 +1,4 @@
+
 name: Production Database Migration
 
 on:
@@ -13,31 +14,39 @@ concurrency:
 jobs:
   migrate:
     name: Apply Production Migrations
+
+    if: github.ref == 'refs/heads/main'
+
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     environment: production
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+          run_install: false
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
 
-      - name: Install dependencies
+      - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Apply database migrations
+      - name: Validate Migration History
+        run: pnpm db:check
+
+      - name: Apply Production Migrations
         run: pnpm db:migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-
