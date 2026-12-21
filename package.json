@@ -51,7 +51,7 @@
     "shiki": "^4.6.1",
     "simple-icons": "^16.41.0",
     "tw-animate-css": "^1.5.0",
-    "vercel": "^68.10.0",
+    "vercel": "^69.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
