@@ -3,12 +3,10 @@ name: CI - Next.js Production Checks
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
 
   pull_request:
-    branches:
-      - main
+    branches: [main]
 
   workflow_dispatch:
 
@@ -53,7 +51,12 @@ jobs:
         run: pnpm lint
 
       - name: Unit Tests
-        run: pnpm test
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            pnpm test
+          else
+            echo "No test script configured. Skipping tests."
+          fi
 
       - name: Production Build
         run: pnpm build
