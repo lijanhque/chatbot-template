@@ -16,7 +16,11 @@ export async function extractProjectSourceText(file: File, extension: string) {
       ocr: false,
       includeRawContent: false,
     })
-    text = document.toText()
+    const conversion = await document.to("text")
+    text =
+      typeof conversion.value === "string"
+        ? conversion.value
+        : new TextDecoder().decode(conversion.value)
   }
 
   const normalized = text.replace(/\u0000/g, "").trim()

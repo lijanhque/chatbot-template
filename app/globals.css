@@ -17,18 +17,6 @@
   }
 }
 
-@keyframes tool-infinity-pulse {
-  0%,
-  100% {
-    opacity: 0.65;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 .tool-streaming-frame {
   padding: 1px;
   border-radius: 1.25rem;
@@ -42,10 +30,6 @@
     transparent 360deg
   );
   animation: tool-border-flow 5s linear infinite;
-}
-
-.tool-activity-infinity {
-  animation: tool-infinity-pulse 1.8s ease-in-out infinite;
 }
 
 @property --input-border-angle {
@@ -122,8 +106,7 @@
 @media (prefers-reduced-motion: reduce) {
   .vertix-mark,
   .vertix-wordmark,
-  .shimmer,
-  .tool-activity-infinity {
+  .shimmer {
     animation: none;
   }
 

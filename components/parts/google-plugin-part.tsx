@@ -1,7 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { FileTextIcon, Table2Icon } from "lucide-react"
+import { FileTextIcon, Table2Icon } from "@/components/coolicons"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceIcon,

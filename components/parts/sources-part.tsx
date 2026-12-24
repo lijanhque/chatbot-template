@@ -1,7 +1,8 @@
-import { ArrowUpRightIcon, GlobeIcon } from "lucide-react"
+import { ArrowUpRightIcon, GlobeIcon } from "@/components/coolicons"
 
 import { type ChatMessagePart, type SourceUrlPart } from "@/tools"
 import { safeHttpUrl } from "@/lib/utils"
+import { SourceFavicon } from "@/components/parts/source-favicon"
 import {
   Trace,
   TraceCollapsible,
@@ -41,10 +42,11 @@ export function SourcesPart({ parts }: { parts: ChatMessagePart[] }) {
                 href={source.url}
                 target="_blank"
                 rel="noreferrer"
+                className="flex w-full max-w-full min-w-0 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
               >
                 <TraceLine>
-                  <TraceIcon>
-                    <GlobeIcon />
+                  <TraceIcon className="size-5 overflow-hidden rounded-md bg-background">
+                    <SourceFavicon url={source.url} />
                   </TraceIcon>
                   <TraceTitle>
                     {source.title || getHostname(source.url)}

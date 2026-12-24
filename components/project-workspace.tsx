@@ -2,10 +2,8 @@
 
 import * as React from "react"
 import { Dialog } from "@base-ui/react/dialog"
-import {
-  Puzzle,
-  X,
-} from "lucide-react"
+import Link from "next/link"
+import { Puzzle, X } from "@/components/coolicons"
 
 import { Chat } from "@/components/chat"
 import type { ConversationSummary } from "@/lib/chat-store"
@@ -30,6 +28,9 @@ type ProjectUser = {
 }
 
 type ProjectUsage = {
+  plan: "free" | "pro" | "max"
+  planName: string
+  canManageBilling: boolean
   tokensUsed: number
   dailyTokenLimit: number
   conversationsStartedToday: number
@@ -73,10 +74,13 @@ export function ProjectWorkspace({
   const [pluginIds, setPluginIds] = React.useState<PluginId[]>(
     initialProject.pluginIds as PluginId[]
   )
+  const hasPaidFeatures = initialUsage.plan !== "free"
   const [activeTab, setActiveTab] = React.useState<"chats" | "sources">("chats")
   const [isUploading, setIsUploading] = React.useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false)
-  const [removingSourceId, setRemovingSourceId] = React.useState<string | null>(null)
+  const [removingSourceId, setRemovingSourceId] = React.useState<string | null>(
+    null
+  )
   const [notice, setNotice] = React.useState("")
   const [error, setError] = React.useState("")
   const fileInput = React.useRef<HTMLInputElement>(null)
@@ -152,14 +156,19 @@ export function ProjectWorkspace({
   async function removeSource(sourceId: string) {
     setRemovingSourceId(sourceId)
     setError("")
+    setNotice("")
     try {
       const response = await fetch(
         `/api/projects/${project.id}/sources/${sourceId}`,
         { method: "DELETE" }
       )
       const result = (await response.json()) as { error?: string }
-      if (!response.ok) throw new Error(result.error ?? "Unable to remove source.")
-      setSources((current) => current.filter((source) => source.id !== sourceId))
+      if (!response.ok)
+        throw new Error(result.error ?? "Unable to remove source.")
+      setSources((current) =>
+        current.filter((source) => source.id !== sourceId)
+      )
+      setNotice("Source removed from this project")
     } catch (removeError) {
       setError(
         removeError instanceof Error
@@ -264,18 +273,33 @@ export function ProjectWorkspace({
                   className="h-10 w-full rounded-md border bg-background px-3 text-sm"
                 >
                   <option value="sources">Project sources only</option>
-                  <option value="project">Sources and chats in this project</option>
+                  <option value="project">
+                    Sources and chats in this project
+                  </option>
                 </select>
               </section>
 
               <section aria-labelledby="project-integrations-title">
                 <div className="mb-3">
-                  <h2 id="project-integrations-title" className="text-sm font-medium">
+                  <h2
+                    id="project-integrations-title"
+                    className="text-sm font-medium"
+                  >
                     Integrations
                   </h2>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Enable up to three connected tools for this project.
+                    {hasPaidFeatures
+                      ? "Enable up to three connected tools for this project."
+                      : "Pro or Max is required to use integrations in a project."}
                   </p>
+                  {!hasPaidFeatures && (
+                    <Link
+                      href="/pricing"
+                      className="mt-2 inline-flex text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      Compare plans
+                    </Link>
+                  )}
                 </div>
                 <div className="divide-y rounded-md border">
                   {availableTools.map((tool) => (
@@ -286,11 +310,18 @@ export function ProjectWorkspace({
                       <input
                         type="checkbox"
                         checked={pluginIds.includes(tool.id)}
-                        disabled={!pluginIds.includes(tool.id) && pluginIds.length >= 3}
+                        disabled={
+                          (!hasPaidFeatures && !pluginIds.includes(tool.id)) ||
+                          (!pluginIds.includes(tool.id) &&
+                            pluginIds.length >= 3)
+                        }
                         onChange={() => toggleTool(tool.id)}
                         className="size-4 accent-primary"
                       />
-                      <Puzzle className="size-4 text-muted-foreground" aria-hidden="true" />
+                      <Puzzle
+                        className="size-4 text-muted-foreground"
+                        aria-hidden="true"
+                      />
                       {tool.name}
                     </label>
                   ))}

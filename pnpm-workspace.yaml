@@ -2,6 +2,8 @@ packages: []
 
 overrides:
   "@ai-sdk/provider": 4.0.39
+  zod: 4.6.7
+  pdfjs-dist: 6.2.108
 
 allowBuilds:
   sharp: true
@@ -9,5 +11,5 @@ allowBuilds:
   msw: false
   esbuild: true
   tesseract.js: true
-  '@mongodb-js/zstd': true
+  "@mongodb-js/zstd": true
   node-liblzma: false

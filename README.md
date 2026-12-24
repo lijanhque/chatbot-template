@@ -13,7 +13,9 @@ A minimal chatbot template built with Next.js, the [AI SDK](https://ai-sdk.dev),
 - Streaming chat with markdown rendering and shadcn/typeset
 - Tool calling example
 - Web search via each provider's built-in search tool
+- Agent Skills for reusable code review, deep research, and technical writing instructions
 - Agent mode with bounded multi-step research, parallel research workers, source verification, and current official AI SDK documentation lookup when relevant
+- Personalized prompt suggestions generated with Gemini from recent chats and the currently enabled chat mode and tools
 - Optional Parallel web search and sandboxed Python code execution
 - GitHub App repository browsing with expandable file previews, issue search, and pull request summaries
 - Notion MCP integration with per-user OAuth, dynamic tool discovery, and approval for non-read-only actions
@@ -81,25 +83,89 @@ pnpm start
 
 ## Configuration
 
-| Env var                  | Required               | Description                                                                                              |
-| ------------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`           | Yes                    | Neon Postgres connection string.                                                                         |
+| Env var                  | Required               | Description                                                                                            |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`           | Yes                    | Neon Postgres connection string.                                                                       |
 | `BETTER_AUTH_SECRET`     | Yes                    | Random server-only Better Auth secret; also protects the GitHub installation state and tool approvals. |
-| `BETTER_AUTH_URL`        | Yes                    | Canonical app URL, such as `http://localhost:3000` in development.                                       |
-| `BLOB_READ_WRITE_TOKEN`  | For uploads            | Vercel Blob token used for chat attachments.                                                             |
-| `AI_GATEWAY_API_KEY`     | Local dev only          | AI Gateway API key. Not needed on Vercel deployments using OIDC.                                         |
-| `OPENROUTER_API_KEY`     | OpenRouter models only | API key used by the OpenRouter model choices.                                                            |
-| `PARALLEL_API_KEY`       | Parallel web search     | Optional server-only key; enables the Parallel search toggle in the chat composer.                       |
-| `VERCEL_OIDC_TOKEN`      | Python code execution   | Server-only Vercel OIDC token used to create isolated Vercel Sandboxes.                                  |
-| `GITHUB_APP_ID`          | GitHub integration     | Numeric GitHub App ID; used to verify the app's installation.                                            |
-| `GITHUB_APP_SLUG`        | GitHub integration     | GitHub App slug used by the installation flow (for example, `vertexagentoop`).                          |
-| `GITHUB_APP_PRIVATE_KEY` | GitHub integration     | GitHub App RSA private key from **Private keys**. Server-only; escaped `\n` sequences are supported.    |
-| `GOOGLE_CLIENT_ID`       | Google Docs/Sheets     | OAuth 2.0 Web application client ID; server-only.                                                        |
-| `GOOGLE_CLIENT_SECRET`   | Google Docs/Sheets     | OAuth 2.0 Web application client secret; server-only.                                                    |
+| `BETTER_AUTH_URL`        | Yes                    | Canonical app URL, such as `http://localhost:3000` in development.                                     |
+| `SERVER_ACTION_ALLOWED_ORIGINS` | Proxy deployments | Optional comma-separated hostnames trusted for Server Actions when proxy headers do not match the browser origin. |
+| `BLOB_READ_WRITE_TOKEN`  | For uploads            | Vercel Blob token used for chat attachments.                                                           |
+| `AI_GATEWAY_API_KEY`     | Local dev only         | AI Gateway API key. Not needed on Vercel deployments using OIDC.                                       |
+| `OPENROUTER_API_KEY`     | OpenRouter models and Agent mode | API key used by the OpenRouter model choices and free-model research worker. |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Agent mode | Google AI Studio API key for the Gemini orchestrator and research worker. |
+| `PARALLEL_API_KEY`       | Parallel web search    | Optional server-only key; enables the Parallel search toggle in the chat composer.                     |
+| `VERCEL_OIDC_TOKEN`      | Python code execution  | Server-only Vercel OIDC token used to create isolated Vercel Sandboxes.                                |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe checkout | Public Stripe publishable key used by Embedded Checkout. |
+| `STRIPE_SECRET_KEY`     | Stripe billing         | Server-only Stripe secret key.                                                                         |
+| `STRIPE_WEBHOOK_SECRET` | Optional billing sync  | Server-only signing secret for `/api/stripe/webhook`; checkout itself does not require it.               |
+| `UPSTASH_REDIS_REST_URL` | Rate limiting          | REST URL for the Upstash Redis database used by request limits.                                        |
+| `UPSTASH_REDIS_REST_TOKEN` | Rate limiting        | Server-only REST token for Upstash Redis.                                                               |
+| `GITHUB_APP_ID`          | GitHub integration     | Numeric GitHub App ID; used to verify the app's installation.                                          |
+| `GITHUB_APP_SLUG`        | GitHub integration     | GitHub App slug used by the installation flow (for example, `vertexagentoop`).                         |
+| `GITHUB_APP_PRIVATE_KEY` | GitHub integration     | GitHub App RSA private key from **Private keys**. Server-only; escaped `\n` sequences are supported.   |
+| `GOOGLE_CLIENT_ID`       | Google Docs/Sheets     | OAuth 2.0 Web application client ID; server-only.                                                      |
+| `GOOGLE_CLIENT_SECRET`   | Google Docs/Sheets     | OAuth 2.0 Web application client secret; server-only.                                                  |
+
+### Subscriptions and rate limits
+
+The app offers a free tier and two monthly Stripe subscriptions. Pro is $10
+USD/month; Max is $50 USD/month. Paid plans unlock Agent mode and connected
+plugins. Checkout creates the monthly recurring Prices inline from the plan
+catalog; Stripe Dashboard Products and Price IDs are not required. After
+checkout, the return page verifies the Stripe session and activates the
+subscription. A webhook signing secret is optional for checkout, but a webhook
+at `/api/stripe/webhook` is recommended to synchronize renewals, cancellations,
+and other later subscription changes. Redis uses `Redis.fromEnv()`, which reads
+`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` and falls back to Vercel's
+`KV_REST_API_URL` / `KV_REST_API_TOKEN`.
+
+| Plan | Daily token budget | New chats per UTC day | Chat requests per 5 hours |
+| ---- | -----------------: | --------------------: | ------------------------: |
+| Free | 100,000 | 20 | 15 |
+| Pro  | 300,000 | 75 | 45 |
+| Max  | 1,500,000 | 300 | 225 |
+
+Chat also has per-minute burst limits (6/20/40 requests by tier); prompt
+suggestions have separate per-minute limits (5/10/20). Daily token and new-chat
+counters reset at midnight UTC. Upstash sliding-window counters enforce the
+request limits. If Upstash is unavailable or not configured, protected AI
+endpoints fail with `503` rather than bypassing the limits. These controls do
+not guarantee a fixed third-party model-provider spend.
+
+Create a Redis database in the Upstash Console, then copy its REST URL and token
+to `.env.local`. Keep both values server-only and do not commit them.
+
+Configure Stripe's customer portal in the Stripe Dashboard if users should
+change plans or cancel without contacting support. For automatic lifecycle
+updates, register a webhook at `/api/stripe/webhook` for `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, and the
+`customer.subscription.created`, `.updated`, `.deleted`, `.paused`, and
+`.resumed` events. For local development, forward Stripe test events with:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+Set the printed `whsec_...` value as `STRIPE_WEBHOOK_SECRET`. After changing
+`db/schema.ts`, generate and apply the database migration:
+
+```bash
+pnpm db:generate
+pnpm db:migrate
+```
+
+Do not run migrations against production until the generated SQL has been
+reviewed and a backup/rollout plan is in place.
 
 The model list lives in [lib/models.ts](lib/models.ts) — the first entry is the default model.
 
-Agent mode requires `OPENROUTER_API_KEY`. For current web research, configure
+Agent mode requires `GOOGLE_GENERATIVE_AI_API_KEY` and `OPENROUTER_API_KEY`.
+The Gemini 3.5 Flash main agent can delegate independent research tasks in
+parallel to Gemini 4 Helium and the single OpenRouter free-model router. It
+synthesizes their findings into a structured report and visual canvas.
+Using separate providers diversifies requests but does not bypass provider
+quotas or guarantee availability.
+For current web research, configure
 `PARALLEL_API_KEY`; without it, the
 agent can still read specific URLs but will state that it could not search or
 verify current web sources. Agent mode keeps the existing token budget and
@@ -142,6 +208,7 @@ If you later add GitHub OAuth sign-in, that is a separate flow: set an OAuth **C
    - Deployment: `https://<your-app-domain>/api/integrations/google/callback`
 
    Use the same origin as `BETTER_AUTH_URL`. An authorized JavaScript origin is not required for this server-side OAuth flow.
+
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment. `BETTER_AUTH_SECRET` and a valid `BETTER_AUTH_URL` are also required. Do not expose any of these as a `NEXT_PUBLIC_*` variable; restart the app after changing environment variables.
 4. Sign in, open **Browse plugins**, choose **Google Docs** or **Google Sheets**, then select **Connect**. The app requests access to Google Docs and Sheets; document creation and edits require explicit approval in chat. Disconnecting revokes the saved Google authorization.
 
@@ -176,14 +243,14 @@ The route already validates the request body, restricts models to [lib/models.ts
 
 Assistant messages are a list of typed parts. [components/chat-message.tsx](components/chat-message.tsx) switches on `part.type` and delegates each one to a component in [components/parts/](components/parts):
 
-| Part type          | Component                                                     | Renders                                                                                                                                      |
-| ------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`             | [text-part.tsx](components/parts/text-part.tsx)               | Markdown via react-markdown and shadcn/typeset.                                                                                              |
-| `tool-github_repo` | [github-repo-part.tsx](components/parts/github-repo-part.tsx) | A spinner while the lookup runs, then a linked stat line (stars, forks, language).                                                           |
-| GitHub App tools   | [github-plugin-part.tsx](components/parts/github-plugin-part.tsx) | Issue and pull request results, repository paths, and expandable source-file previews.                                                     |
-| `tool-parallel_search` / `tool-parallel_extract` | [parallel-web-part.tsx](components/parts/parallel-web-part.tsx) | Parallel search results and page extraction, including source links and excerpts.                                 |
-| `tool-ask_user`    | [ask-user-part.tsx](components/parts/ask-user-part.tsx)       | The answered questions inline. Pending questions render in [question-card.tsx](components/question-card.tsx), pinned to the scroller bottom. |
-| `source-url`       | [sources-part.tsx](components/parts/sources-part.tsx)         | Web search citations, deduped into a "Searched N websites" drawer once the message finishes streaming.                                       |
+| Part type                                        | Component                                                         | Renders                                                                                                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`                                           | [text-part.tsx](components/parts/text-part.tsx)                   | Markdown via react-markdown and shadcn/typeset.                                                                                              |
+| `tool-github_repo`                               | [github-repo-part.tsx](components/parts/github-repo-part.tsx)     | A spinner while the lookup runs, then a linked stat line (stars, forks, language).                                                           |
+| GitHub App tools                                 | [github-plugin-part.tsx](components/parts/github-plugin-part.tsx) | Issue and pull request results, repository paths, and expandable source-file previews.                                                       |
+| `tool-parallel_search` / `tool-parallel_extract` | [parallel-web-part.tsx](components/parts/parallel-web-part.tsx)   | Parallel search results and page extraction, including source links and excerpts.                                                            |
+| `tool-ask_user`                                  | [ask-user-part.tsx](components/parts/ask-user-part.tsx)           | The answered questions inline. Pending questions render in [question-card.tsx](components/question-card.tsx), pinned to the scroller bottom. |
+| `source-url`                                     | [sources-part.tsx](components/parts/sources-part.tsx)             | Web search citations, deduped into a "Searched N websites" drawer once the message finishes streaming.                                       |
 
 Tool parts move through states as the stream progresses — `input-streaming` → `input-available` → `output-available` (or `output-error`) — and each component switches on `part.state` to show progress, results, and failures.
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { BlocksIcon } from "lucide-react"
+import { BlocksIcon } from "@/components/coolicons"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceIcon,

@@ -1,7 +1,7 @@
 "use client"
 
 import { type CodeExecutionToolPart } from "@/tools"
-import { Code2Icon } from "lucide-react"
+import { Code2Icon } from "@/components/coolicons"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceCollapsible,
@@ -10,7 +10,6 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-  ShimmerLine,
 } from "@/components/ui/trace"
 
 export function CodeExecutionPart({
@@ -33,17 +32,14 @@ export function CodeExecutionPart({
 
   if (part.state !== "output-available") {
     return (
-      <TraceLine status={isStreaming ? undefined : "pending"}>
-        {isStreaming ? (
-          <ShimmerLine />
-        ) : (
-          <>
-            <TraceIcon>
-              <StatusIcon icon={Code2Icon} />
-            </TraceIcon>
-            <TraceTitle>Python code</TraceTitle>
-          </>
-        )}
+      <TraceLine status={isStreaming ? "running" : "pending"}>
+        <TraceIcon>
+          <StatusIcon
+            status={isStreaming ? "running" : undefined}
+            icon={Code2Icon}
+          />
+        </TraceIcon>
+        <TraceTitle>{isStreaming ? "Running Python" : "Python code"}</TraceTitle>
       </TraceLine>
     )
   }

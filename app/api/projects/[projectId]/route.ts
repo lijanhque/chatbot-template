@@ -1,12 +1,10 @@
 import { z } from "zod"
 
 import { pluginIds } from "@/tools"
-import {
-  getProject,
-  projectMemoryModes,
-  updateProject,
-} from "@/lib/projects"
+import { getProject, projectMemoryModes, updateProject } from "@/lib/projects"
 import { getSession } from "@/lib/session"
+import { getAccountPlan } from "@/lib/account"
+import { PLAN_CONFIG } from "@/lib/plans"
 
 const projectIdSchema = z.string().uuid()
 const updateProjectSchema = z
@@ -67,7 +65,28 @@ export async function PATCH(
 
   const parsed = updateProjectSchema.safeParse(body)
   if (!parsed.success) {
-    return Response.json({ error: "Invalid project settings." }, { status: 400 })
+    return Response.json(
+      { error: "Invalid project settings." },
+      { status: 400 }
+    )
+  }
+
+  if (parsed.data.pluginIds) {
+    const currentProject = await getProject(session.user.id, projectId)
+    if (!currentProject) {
+      return Response.json({ error: "Project not found." }, { status: 404 })
+    }
+
+    const addsPlugins = parsed.data.pluginIds.some(
+      (pluginId) => !currentProject.pluginIds.includes(pluginId)
+    )
+    const plan = await getAccountPlan(session.user.id)
+    if (addsPlugins && !PLAN_CONFIG[plan].features.plugins) {
+      return Response.json(
+        { error: "Plugins require a Pro or Max subscription." },
+        { status: 403 }
+      )
+    }
   }
 
   const project = await updateProject(session.user.id, projectId, parsed.data)

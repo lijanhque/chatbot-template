@@ -9,7 +9,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
 } from "@/components/ui/code-block"
-import { GitBranchIcon } from "lucide-react"
+import { GitBranchIcon } from "@/components/coolicons"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceIcon,

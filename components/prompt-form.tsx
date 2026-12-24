@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   AppWindowIcon,
@@ -18,17 +19,17 @@ import {
   TerminalIcon,
   XIcon,
   Loader2,
-} from "lucide-react"
-import type { FileUIPart } from "ai"
-import { Dialog } from "@base-ui/react/dialog"
-import {
+  Slack,
   siDiscord,
   siFigma,
   siGithub,
-  siGoogledrive,
-  siJira,
   siNotion,
-} from "simple-icons"
+  type Coolicon,
+} from "@/components/coolicons"
+import type { FileUIPart } from "ai"
+import { Dialog } from "@base-ui/react/dialog"
+import { Popover } from "@base-ui/react/popover"
+import { siGoogledrive, siJira } from "simple-icons"
 import type { SimpleIcon } from "simple-icons"
 
 import { type GatewayModel } from "@/lib/models"
@@ -180,15 +181,18 @@ type IntegrationId =
   | "discord"
   | "figma"
 
-const integrationLogos: Partial<Record<IntegrationId, SimpleIcon>> = {
+const cooliconIntegrationLogos: Partial<Record<IntegrationId, Coolicon>> = {
   github: siGithub,
-  "google-docs": siGoogledrive,
-  "google-sheets": siGoogledrive,
   notion: siNotion,
-  "google-drive": siGoogledrive,
-  jira: siJira,
   discord: siDiscord,
   figma: siFigma,
+}
+
+const simpleIconIntegrationLogos: Partial<Record<IntegrationId, SimpleIcon>> = {
+  "google-docs": siGoogledrive,
+  "google-sheets": siGoogledrive,
+  "google-drive": siGoogledrive,
+  jira: siJira,
 }
 
 function IntegrationLogo({
@@ -198,33 +202,14 @@ function IntegrationLogo({
   integrationId: IntegrationId
   name: string
 }) {
-  const logo = integrationLogos[integrationId]
+  const CooliconLogo = cooliconIntegrationLogos[integrationId]
+  if (CooliconLogo) {
+    return <CooliconLogo size={20} title={`${name} logo`} />
+  }
+
+  const logo = simpleIconIntegrationLogos[integrationId]
   if (!logo) {
-    return (
-      <svg
-        viewBox="0 0 24 24"
-        className="size-5"
-        aria-hidden="true"
-        fill="none"
-      >
-        <path
-          d="M8.2 4.2a2 2 0 1 1-3.5 2l-1 1.7a2 2 0 1 1-1 1.8l1-1.7a2 2 0 1 1 1-1.8l1-1.7a2 2 0 0 1 2.5-.3Zm7.6 0a2 2 0 1 0 3.5 2l1 1.7a2 2 0 1 0 1 1.8l-1-1.7a2 2 0 1 0-1-1.8l-1-1.7a2 2 0 0 0-2.5-.3ZM8.2 19.8a2 2 0 1 0-3.5-2l-1-1.7a2 2 0 1 0-1-1.8l1 1.7a2 2 0 1 0 1 1.8l1 1.7a2 2 0 0 0 2.5.3Zm7.6 0a2 2 0 1 1 3.5-2l1-1.7a2 2 0 1 1 1-1.8l-1 1.7a2 2 0 1 1-1 1.8l-1 1.7a2 2 0 0 1-2.5.3Z"
-          fill="#36C5F0"
-        />
-        <path
-          d="m3.7 12.9 1-1.8a2 2 0 1 1 1 1.8l-1 1.7a2 2 0 1 1-1-1.7Zm16.6-1.8 1 1.8a2 2 0 1 1-1 1.7l-1-1.7a2 2 0 1 1 1-1.8ZM8.2 4.2a2 2 0 0 1 2.5.3l1 1.7a2 2 0 1 1-2.5.3l-1-1.7Zm7.6 15.6a2 2 0 0 1-2.5-.3l-1-1.7a2 2 0 1 1 2.5-.3l1 1.7Z"
-          fill="#E01E5A"
-        />
-        <path
-          d="m14 4.5-1 1.7a2 2 0 1 1 2.5.3l1-1.7a2 2 0 1 1-2.5-.3Zm-4 15-1-1.7a2 2 0 1 1-2.5-.3l-1 1.7a2 2 0 1 1 2.5.3Z"
-          fill="#2EB67D"
-        />
-        <path
-          d="m3.7 12.9 1-1.8a2 2 0 1 1 1 1.8l-1 1.7a2 2 0 1 1-1-1.7Zm16.6-1.8 1 1.8a2 2 0 1 1-1 1.7l-1-1.7a2 2 0 1 1 1-1.8Z"
-          fill="#ECB22E"
-        />
-      </svg>
-    )
+    return <Slack className="size-5" aria-hidden="true" />
   }
 
   return (
@@ -367,6 +352,7 @@ export function PromptForm({
   onCodeExecutionEnabledChange,
   agentModeEnabled,
   agentModeConfigured,
+  paidFeaturesEnabled,
   onAgentModeEnabledChange,
   canvasEnabled,
   onCanvasEnabledChange,
@@ -399,6 +385,7 @@ export function PromptForm({
   onCodeExecutionEnabledChange: (enabled: boolean) => void
   agentModeEnabled: boolean
   agentModeConfigured: boolean
+  paidFeaturesEnabled: boolean
   onAgentModeEnabledChange: (enabled: boolean) => void
   canvasEnabled: boolean
   onCanvasEnabledChange: (enabled: boolean) => void
@@ -419,6 +406,7 @@ export function PromptForm({
   const router = useRouter()
   const [input, setInput] = React.useState("")
   const [toolDrawerOpen, setToolDrawerOpen] = React.useState(false)
+  const toolPopoverHandle = React.useMemo(() => Popover.createHandle(), [])
   const [pendingFiles, setPendingFiles] = React.useState<PendingAttachment[]>(
     []
   )
@@ -719,6 +707,11 @@ export function PromptForm({
   }
 
   function togglePlugin(pluginId: PluginId) {
+    if (!paidFeaturesEnabled && !selectedPluginIds.includes(pluginId)) {
+      router.push("/pricing")
+      return
+    }
+
     setSelectedPluginIds((currentIds) => {
       if (currentIds.includes(pluginId)) {
         return currentIds.filter((id) => id !== pluginId)
@@ -1027,7 +1020,12 @@ export function PromptForm({
   return (
     <form onSubmit={handleSubmit}>
       <div className={cn(isBusy && "input-streaming-frame")}>
-        <InputGroup className={cn(isBusy && "bg-background shadow-sm")}>
+        <InputGroup
+          className={cn(
+            "border-border/70 bg-card shadow-sm",
+            isBusy && "bg-background"
+          )}
+        >
           {pendingFiles.length > 0 && (
             <AttachmentGroup className="w-full flex-wrap px-2.5 pt-2">
               {pendingFiles.map((attachment) => {
@@ -1074,18 +1072,39 @@ export function PromptForm({
               })}
             </AttachmentGroup>
           )}
-          {(selectedPluginIds.length > 0 || parallelSearchEnabled || webSearchEnabled || agentModeEnabled || codeExecutionEnabled || canvasEnabled) && (
-            <div className="flex w-full flex-wrap items-center gap-2 px-3 pt-3" aria-label="Active tools and apps">
-              <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Active</span>
+          {(selectedPluginIds.length > 0 ||
+            parallelSearchEnabled ||
+            webSearchEnabled ||
+            agentModeEnabled ||
+            codeExecutionEnabled ||
+            canvasEnabled) && (
+            <div
+              className="flex w-full flex-wrap items-center gap-2 px-3 pt-3"
+              aria-label="Active tools and apps"
+            >
+              <span className="mr-0.5 text-[10px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                Active
+              </span>
               {pluginTools
                 .filter((plugin) => selectedPluginIds.includes(plugin.id))
                 .map((plugin) => {
                   const Icon = plugin.icon
                   return (
-                    <span key={plugin.id} className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 text-xs font-medium text-foreground">
-                      <Icon aria-hidden="true" className="size-3.5 text-primary" />
+                    <span
+                      key={plugin.id}
+                      className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/[0.07] px-2.5 text-xs font-medium text-foreground"
+                    >
+                      <Icon
+                        aria-hidden="true"
+                        className="size-3.5 text-primary"
+                      />
                       {plugin.name}
-                      <button type="button" aria-label={`Remove ${plugin.name}`} className="ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground" onClick={() => togglePlugin(plugin.id)}>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${plugin.name}`}
+                        className="ml-0.5 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                        onClick={() => togglePlugin(plugin.id)}
+                      >
                         <XIcon aria-hidden="true" className="size-3" />
                       </button>
                     </span>
@@ -1093,32 +1112,87 @@ export function PromptForm({
                 })}
               {parallelSearchEnabled && (
                 <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/[0.07] px-2.5 text-xs font-medium">
-                  <GlobeIcon aria-hidden="true" className="size-3.5 text-sky-500" /> Web search
-                  <button type="button" aria-label="Disable web search" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onParallelSearchEnabledChange(false)}><XIcon className="size-3" /></button>
+                  <GlobeIcon
+                    aria-hidden="true"
+                    className="size-3.5 text-sky-500"
+                  />{" "}
+                  Web search
+                  <button
+                    type="button"
+                    aria-label="Disable web search"
+                    className="rounded-full p-0.5 text-muted-foreground hover:bg-background"
+                    onClick={() => onParallelSearchEnabledChange(false)}
+                  >
+                    <XIcon className="size-3" />
+                  </button>
                 </span>
               )}
               {webSearchEnabled && (
                 <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-orange-500/20 bg-orange-500/[0.07] px-2.5 text-xs font-medium">
-                  <SearchIcon aria-hidden="true" className="size-3.5 text-orange-500" /> Web search (Firecrawl)
-                  <button type="button" aria-label="Disable Firecrawl search" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onWebSearchEnabledChange(false)}><XIcon className="size-3" /></button>
+                  <SearchIcon
+                    aria-hidden="true"
+                    className="size-3.5 text-orange-500"
+                  />{" "}
+                  Web search (Firecrawl)
+                  <button
+                    type="button"
+                    aria-label="Disable Firecrawl search"
+                    className="rounded-full p-0.5 text-muted-foreground hover:bg-background"
+                    onClick={() => onWebSearchEnabledChange(false)}
+                  >
+                    <XIcon className="size-3" />
+                  </button>
                 </span>
               )}
               {agentModeEnabled && (
                 <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-violet-500/20 bg-violet-500/[0.07] px-2.5 text-xs font-medium">
-                  <BotIcon aria-hidden="true" className="size-3.5 text-violet-500" /> Agent
-                  <button type="button" aria-label="Disable agent mode" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onAgentModeEnabledChange(false)}><XIcon className="size-3" /></button>
+                  <BotIcon
+                    aria-hidden="true"
+                    className="size-3.5 text-violet-500"
+                  />{" "}
+                  Agent
+                  <button
+                    type="button"
+                    aria-label="Disable agent mode"
+                    className="rounded-full p-0.5 text-muted-foreground hover:bg-background"
+                    onClick={() => onAgentModeEnabledChange(false)}
+                  >
+                    <XIcon className="size-3" />
+                  </button>
                 </span>
               )}
               {codeExecutionEnabled && (
                 <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 text-xs font-medium">
-                  <TerminalIcon aria-hidden="true" className="size-3.5 text-emerald-500" /> Python
-                  <button type="button" aria-label="Disable Python execution" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onCodeExecutionEnabledChange(false)}><XIcon className="size-3" /></button>
+                  <TerminalIcon
+                    aria-hidden="true"
+                    className="size-3.5 text-emerald-500"
+                  />{" "}
+                  Python
+                  <button
+                    type="button"
+                    aria-label="Disable Python execution"
+                    className="rounded-full p-0.5 text-muted-foreground hover:bg-background"
+                    onClick={() => onCodeExecutionEnabledChange(false)}
+                  >
+                    <XIcon className="size-3" />
+                  </button>
                 </span>
               )}
               {canvasEnabled && (
                 <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-fuchsia-500/20 bg-fuchsia-500/[0.07] px-2.5 text-xs font-medium">
-                  <AppWindowIcon aria-hidden="true" className="size-3.5 text-fuchsia-500" /> Canvas
-                  <button type="button" aria-label="Disable Canvas" className="rounded-full p-0.5 text-muted-foreground hover:bg-background" onClick={() => onCanvasEnabledChange(false)}><XIcon className="size-3" /></button>
+                  <AppWindowIcon
+                    aria-hidden="true"
+                    className="size-3.5 text-fuchsia-500"
+                  />{" "}
+                  Canvas
+                  <button
+                    type="button"
+                    aria-label="Disable Canvas"
+                    className="rounded-full p-0.5 text-muted-foreground hover:bg-background"
+                    onClick={() => onCanvasEnabledChange(false)}
+                  >
+                    <XIcon className="size-3" />
+                  </button>
                 </span>
               )}
             </div>
@@ -1131,12 +1205,17 @@ export function PromptForm({
                   ? "Describe the React component to build in Canvas…"
                   : "Send a message…"
             }
-            className="p-3.5"
+            className="max-h-52 min-h-20 overflow-y-auto px-4 py-4 leading-relaxed md:min-h-24"
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
               // @ opens the tool and connected-app drawer without inserting a stray character.
-              if (event.key === "@" && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+              if (
+                event.key === "@" &&
+                !event.shiftKey &&
+                !event.ctrlKey &&
+                !event.metaKey
+              ) {
                 event.preventDefault()
                 setToolDrawerOpen(true)
                 return
@@ -1155,45 +1234,53 @@ export function PromptForm({
               }
             }}
           />
-          <InputGroupAddon align="block-end">
-            <ToolDrawerTrigger onOpenChange={setToolDrawerOpen} />
-            <ModelSelect
-              models={models}
-              value={model}
-              onValueChange={onModelChange}
-              disabled={agentModeEnabled}
-              disabledTitle="Agent mode uses NVIDIA Nemotron Nano"
-            />
-            {isBusy ? (
-              <InputGroupButton
-                type="button"
-                size="icon-sm"
-                variant="outline"
-                aria-label="Stop generating"
-                className="ml-auto"
-                onClick={onStop}
-              >
-                <Loader2 className="animate-spin" />
-              </InputGroupButton>
-            ) : (
-              <InputGroupButton
-                type="submit"
-                size="icon-sm"
-                variant="default"
-                aria-label="Send message"
-                className="ml-auto"
-                disabled={
-                  isUploading ||
-                  (!input.trim() &&
-                    completedFiles.length === 0 &&
-                    selectedPluginIds.length === 0)
+          <InputGroupAddon
+            align="block-end"
+            className="flex-wrap gap-x-2 gap-y-1.5 px-3 pt-2 pb-3 sm:px-4"
+          >
+            <ToolDrawerTrigger handle={toolPopoverHandle} />
+            <div className="ml-auto flex max-w-full min-w-0 items-center gap-2">
+              <ModelSelect
+                models={models}
+                value={model}
+                onValueChange={onModelChange}
+                disabled={agentModeEnabled && !canvasEnabled}
+                disabledTitle={
+                  agentModeEnabled && !canvasEnabled
+                    ? "Agent mode uses NVIDIA Nemotron Nano"
+                    : undefined
                 }
-              >
-                <ArrowUpIcon />
-              </InputGroupButton>
-            )}
+              />
+              {isBusy ? (
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  variant="outline"
+                  aria-label="Stop generating"
+                  onClick={onStop}
+                >
+                  <Loader2 className="animate-spin" />
+                </InputGroupButton>
+              ) : (
+                <InputGroupButton
+                  type="submit"
+                  size="icon-sm"
+                  variant="default"
+                  aria-label="Send message"
+                  disabled={
+                    isUploading ||
+                    (!input.trim() &&
+                      completedFiles.length === 0 &&
+                      selectedPluginIds.length === 0)
+                  }
+                >
+                  <ArrowUpIcon />
+                </InputGroupButton>
+              )}
+            </div>
           </InputGroupAddon>
           <ToolDrawer
+            handle={toolPopoverHandle}
             open={toolDrawerOpen}
             onOpenChange={setToolDrawerOpen}
             parallelSearchEnabled={parallelSearchEnabled}
@@ -1209,6 +1296,7 @@ export function PromptForm({
             onCanvasEnabledChange={onCanvasEnabledChange}
             agentModeEnabled={agentModeEnabled}
             agentModeConfigured={agentModeConfigured}
+            paidFeaturesEnabled={paidFeaturesEnabled}
             onAgentModeEnabledChange={onAgentModeEnabledChange}
             onUploadFiles={() =>
               userId ? fileInputRef.current?.click() : onRequireAuth()
@@ -1289,6 +1377,17 @@ export function PromptForm({
                     autoComplete="off"
                   />
                 </>
+              )}
+              {!paidFeaturesEnabled && (
+                <p className="rounded-lg bg-muted/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                  Using plugins requires a Pro or Max plan.{" "}
+                  <Link
+                    href="/pricing"
+                    className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    Compare plans
+                  </Link>
+                </p>
               )}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">

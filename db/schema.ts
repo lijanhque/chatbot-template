@@ -127,7 +127,10 @@ export const subscriptions = pgTable(
     plan: text("plan").notNull().default("free"),
     status: text("status").notNull().default("active"),
     provider: text("provider").notNull().default("internal"),
+    providerCustomerId: text("provider_customer_id"),
     providerSubscriptionId: text("provider_subscription_id"),
+    stripePriceId: text("stripe_price_id"),
+    providerEventCreatedAt: integer("provider_event_created_at"),
     currentPeriodStart: timestamp("current_period_start", {
       withTimezone: true,
     }),
@@ -151,6 +154,14 @@ export const subscriptions = pgTable(
     ),
   ]
 )
+
+export const stripeWebhookEvents = pgTable("stripe_webhook_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
 
 export const tokenUsage = pgTable(
   "token_usage",

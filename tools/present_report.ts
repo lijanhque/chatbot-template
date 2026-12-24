@@ -33,7 +33,7 @@ const reportSchema = z.object({
 
 export const presentReport = tool({
   description:
-    "Present your final research findings as a structured report (title, summary, confidence, sections, sources) rendered as a formatted card for the user. Call this once, as your final research step, after delegating and verifying. Then write a brief closing message — do not repeat the whole report in plain text.",
+    "Present your final research findings as a structured report (title, summary, confidence, sections, sources) rendered as a formatted card for the user. Call this once, as your final research step, after creating the visual canvas summary, then write a brief closing message — do not repeat the whole report in plain text.",
   inputSchema: reportSchema,
   outputSchema: reportSchema,
   execute: async (report) => report,

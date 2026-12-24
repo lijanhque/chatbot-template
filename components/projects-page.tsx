@@ -3,7 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, ChevronRight, FolderKanban, Plus, X } from "lucide-react"
+import {
+  ArrowLeft,
+  ChevronRight,
+  FolderKanban,
+  Plus,
+  X,
+} from "@/components/coolicons"
 
 import type { ProjectRecord } from "@/lib/projects"
 
