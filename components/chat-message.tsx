@@ -49,13 +49,14 @@ import {
   TraceTitle,
 } from "@/components/ui/trace"
 import { StatusIcon } from "@/components/status-icon"
+import { useMessageScroller } from "@/components/ui/message-scroller"
 import {
   ExternalLinkIcon,
   FileIcon,
-  InfinityIcon,
+  LoaderCircleIcon,
   RouteIcon,
   SparklesIcon,
-} from "lucide-react"
+} from "@/components/coolicons"
 
 type StepPart = Extract<
   ChatMessagePart,
@@ -101,6 +102,33 @@ export function ChatMessage({
   const [traceOpenStates, setTraceOpenStates] = React.useState<
     Record<number, boolean>
   >({})
+  const { scrollToMessage } = useMessageScroller()
+  const lastScrolledReasoning = React.useRef<string | null>(null)
+  const reasoningParts = message.parts.filter(
+    (part) => part.type === "reasoning"
+  )
+  const streamingReasoningIndex = isStreaming
+    ? reasoningParts.findIndex((part) => part.state === "streaming")
+    : -1
+
+  React.useEffect(() => {
+    if (!isStreaming) {
+      lastScrolledReasoning.current = null
+      return
+    }
+    if (streamingReasoningIndex < 0) return
+
+    const reasoningKey = `${message.id}:${streamingReasoningIndex}`
+    if (lastScrolledReasoning.current === reasoningKey) return
+
+    lastScrolledReasoning.current = reasoningKey
+    scrollToMessage(message.id, {
+      align: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    })
+  }, [isStreaming, message.id, scrollToMessage, streamingReasoningIndex])
 
   if (message.role === "user") {
     const files = message.parts.filter((part) => part.type === "file")
@@ -191,9 +219,6 @@ export function ChatMessage({
   }
 
   const blocks = groupParts(message.parts)
-  const reasoningParts = message.parts.filter(
-    (part) => part.type === "reasoning"
-  )
   const text = blocks
     .flatMap((block) => (Array.isArray(block) ? [] : block.text))
     .join("\n\n")
@@ -207,10 +232,17 @@ export function ChatMessage({
           const hasToolCalls =
             Array.isArray(block) &&
             block.some((part) => part.type !== "reasoning")
+          const hasCanvas =
+            Array.isArray(block) &&
+            block.some(
+              (part) =>
+                part.type === "tool-create_canvas" ||
+                part.type === "tool-create_react_canvas"
+            )
           return Array.isArray(block) ? (
               <TraceCollapsible
                 key={index}
-                open={traceOpenStates[index] ?? isStreaming}
+                open={traceOpenStates[index] ?? (isStreaming || hasCanvas)}
                 onOpenChange={(open) =>
                   setTraceOpenStates((current) => ({
                     ...current,
@@ -223,20 +255,23 @@ export function ChatMessage({
                 <TraceLine>
                   <TraceIcon>
                     {isStreaming && hasToolCalls ? (
-                      <InfinityIcon className="tool-activity-infinity" />
+                      <LoaderCircleIcon
+                        className="size-4 animate-spin motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
                     ) : (
                       <RouteIcon />
                     )}
                   </TraceIcon>
                   <TraceTitle>
                     {isStreaming && hasToolCalls
-                      ? "Running tools..."
+                      ? "Working"
                       : traceStep === 1
-                        ? "Taking Steps"
+                        ? "Activity"
                         : `Step ${traceStep}`}
                   </TraceTitle>
                   <TraceDescription>
-                    {block.filter(isCompletedStep).length} of {block.length} done
+                    {block.filter(isCompletedStep).length} of {block.length} complete
                   </TraceDescription>
                 </TraceLine>
               </TraceCollapsibleTrigger>
@@ -255,6 +290,7 @@ export function ChatMessage({
                             reasoningParts.indexOf(part)
                           ]
                         }
+                        partNumber={reasoningParts.indexOf(part) + 1}
                       />
                     )
                   case "tool-github_repo":

@@ -25,7 +25,6 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-  ShimmerLine,
 } from "@/components/ui/trace"
 import {
   DownloadIcon,
@@ -37,23 +36,22 @@ import {
   FileTextIcon,
   BrainCircuitIcon,
   PanelsTopLeftIcon,
-  type LucideIcon,
+  type Coolicon,
   XIcon,
-} from "lucide-react"
+} from "@/components/coolicons"
 
-function runningLine(isStreaming: boolean, label: string, icon: LucideIcon) {
-  if (isStreaming) return <ShimmerLine />
+function runningLine(isStreaming: boolean, label: string, icon: Coolicon) {
   return (
-    <TraceLine status="pending">
+    <TraceLine status={isStreaming ? "running" : "pending"}>
       <TraceIcon>
-        <StatusIcon icon={icon} />
+        <StatusIcon status={isStreaming ? "running" : undefined} icon={icon} />
       </TraceIcon>
       <TraceTitle>{label}</TraceTitle>
     </TraceLine>
   )
 }
 
-function errorLine(message: string, fallback: string, icon: LucideIcon) {
+function errorLine(message: string, fallback: string, icon: Coolicon) {
   return (
     <TraceLine status="error">
       <TraceIcon>
@@ -268,14 +266,11 @@ export function CanvasPart({
   if (part.state !== "output-available") {
     return runningLine(
       isStreaming,
-      "Building canvas preview",
+      "Building canvas",
       PanelsTopLeftIcon
     )
   }
 
-  // No wrapper div around the TraceLine: the Trace container sizes any
-  // direct child containing a trace-line to fit-content, shrinking the
-  // preview instead of giving it the full message width.
   return (
     <>
       <TraceLine className="max-w-full">

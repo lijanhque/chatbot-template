@@ -1,4 +1,4 @@
-import { PlusIcon } from "lucide-react"
+import { PlusIcon } from "@/components/coolicons"
 
 import { Button } from "@/components/ui/button"
 

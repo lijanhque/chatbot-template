@@ -2,15 +2,15 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   LoaderCircleIcon,
-  type LucideIcon,
-} from "lucide-react"
+  type Coolicon,
+} from "@/components/coolicons"
 
 export function StatusIcon({
   status,
   icon: ToolIcon,
 }: {
   status?: "running" | "error"
-  icon?: LucideIcon
+  icon?: Coolicon
 }) {
   if (ToolIcon) {
     return (

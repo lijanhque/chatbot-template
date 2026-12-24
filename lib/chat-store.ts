@@ -1,6 +1,17 @@
 import "server-only"
 
-import { and, asc, desc, eq, isNull, notInArray, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm"
 
 import { db } from "@/db"
 import {
@@ -9,13 +20,24 @@ import {
   projects,
   rateLimits,
 } from "@/db/schema"
-import { FREE_TIER, getUtcDayStart } from "@/lib/account"
+import { getUtcDayStart } from "@/lib/account"
 import { type ChatUIMessage } from "@/tools"
 
 export type ConversationSummary = {
   id: string
   title: string
   updatedAt: string
+}
+
+export type ConversationCursor = {
+  id: string
+  updatedAt: string
+}
+
+export type ConversationPage = {
+  conversations: ConversationSummary[]
+  nextCursor: ConversationCursor | null
+  hasMore: boolean
 }
 
 export async function listConversations(
@@ -31,10 +53,61 @@ export async function listConversations(
     .where(
       and(eq(conversations.userId, userId), isNull(conversations.projectId))
     )
-    .orderBy(desc(conversations.updatedAt))
+    .orderBy(desc(conversations.updatedAt), desc(conversations.id))
     .limit(100)
 
   return rows.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
+}
+
+export async function listConversationPage(
+  userId: string,
+  cursor: ConversationCursor | null,
+  projectId: string | null = null
+): Promise<ConversationPage> {
+  const projectScope = projectId
+    ? eq(conversations.projectId, projectId)
+    : isNull(conversations.projectId)
+  const cursorScope = cursor
+    ? or(
+        lt(conversations.updatedAt, new Date(cursor.updatedAt)),
+        and(
+          eq(conversations.updatedAt, new Date(cursor.updatedAt)),
+          lt(conversations.id, cursor.id)
+        )
+      )
+    : undefined
+  const rows = await db
+    .select({
+      id: conversations.id,
+      title: conversations.title,
+      updatedAt: conversations.updatedAt,
+    })
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.userId, userId),
+        projectScope,
+        ...(cursorScope ? [cursorScope] : [])
+      )
+    )
+    .orderBy(desc(conversations.updatedAt), desc(conversations.id))
+    .limit(101)
+
+  const hasMore = rows.length > 100
+  const pageRows = hasMore ? rows.slice(0, 100) : rows
+  const lastRow = pageRows.at(-1)
+
+  return {
+    conversations: pageRows.map((row) => ({
+      ...row,
+      updatedAt: row.updatedAt.toISOString(),
+    })),
+    nextCursor:
+      hasMore && lastRow
+        ? { id: lastRow.id, updatedAt: lastRow.updatedAt.toISOString() }
+        : null,
+    hasMore,
+  }
 }
 
 export async function listProjectConversations(
@@ -54,10 +127,86 @@ export async function listProjectConversations(
         eq(conversations.projectId, projectId)
       )
     )
-    .orderBy(desc(conversations.updatedAt))
+    .orderBy(desc(conversations.updatedAt), desc(conversations.id))
     .limit(100)
 
   return rows.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))
+}
+
+export async function deleteConversation(
+  userId: string,
+  conversationId: string,
+  projectId: string | null = null
+): Promise<boolean> {
+  const projectScope = projectId
+    ? eq(conversations.projectId, projectId)
+    : isNull(conversations.projectId)
+  const deleted = await db
+    .delete(conversations)
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.userId, userId),
+        projectScope
+      )
+    )
+    .returning({ id: conversations.id })
+
+  return deleted.length > 0
+}
+
+export async function deleteConversations(
+  userId: string,
+  conversationIds: string[],
+  projectId: string | null = null
+): Promise<string[]> {
+  const projectScope = projectId
+    ? eq(conversations.projectId, projectId)
+    : isNull(conversations.projectId)
+  const deleted = await db
+    .delete(conversations)
+    .where(
+      and(
+        eq(conversations.userId, userId),
+        inArray(conversations.id, conversationIds),
+        projectScope
+      )
+    )
+    .returning({ id: conversations.id })
+
+  return deleted.map(({ id }) => id)
+}
+
+export async function getRecentUserPrompts(
+  userId: string,
+  projectId: string | null = null
+): Promise<string[]> {
+  const projectScope = projectId
+    ? eq(conversations.projectId, projectId)
+    : isNull(conversations.projectId)
+  const rows = await db
+    .select({ parts: chatMessages.parts })
+    .from(chatMessages)
+    .innerJoin(conversations, eq(chatMessages.conversationId, conversations.id))
+    .where(
+      and(
+        eq(conversations.userId, userId),
+        projectScope,
+        eq(chatMessages.role, "user")
+      )
+    )
+    .orderBy(desc(conversations.updatedAt), desc(chatMessages.position))
+    .limit(12)
+
+  return rows.flatMap(({ parts }) => {
+    const text = parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join(" ")
+      .trim()
+      .slice(0, 400)
+    return text ? [text] : []
+  })
 }
 
 export async function loadConversation(
@@ -77,10 +226,7 @@ export async function loadConversation(
       metadata: chatMessages.metadata,
     })
     .from(chatMessages)
-    .innerJoin(
-      conversations,
-      eq(chatMessages.conversationId, conversations.id)
-    )
+    .innerJoin(conversations, eq(chatMessages.conversationId, conversations.id))
     .where(
       and(
         eq(conversations.id, conversationId),
@@ -122,12 +268,16 @@ export async function createConversation(
   userId: string,
   conversationId: string,
   model: string,
+  dailyConversationLimit: number,
   firstMessages: ChatUIMessage[],
   projectId: string | null = null
 ): Promise<"created" | "existing" | "daily-limit" | "forbidden"> {
   return db.transaction(async (tx) => {
     const [existing] = await tx
-      .select({ userId: conversations.userId, projectId: conversations.projectId })
+      .select({
+        userId: conversations.userId,
+        projectId: conversations.projectId,
+      })
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .limit(1)
@@ -162,7 +312,7 @@ export async function createConversation(
           count: sql`${rateLimits.count} + 1`,
           updatedAt: new Date(),
         },
-        setWhere: sql`${rateLimits.count} < ${FREE_TIER.dailyConversationLimit}`,
+        setWhere: sql`${rateLimits.count} < ${dailyConversationLimit}`,
       })
       .returning({ count: rateLimits.count })
 
@@ -194,7 +344,10 @@ export async function createConversation(
       )
 
     const [owner] = await tx
-      .select({ userId: conversations.userId, projectId: conversations.projectId })
+      .select({
+        userId: conversations.userId,
+        projectId: conversations.projectId,
+      })
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .limit(1)

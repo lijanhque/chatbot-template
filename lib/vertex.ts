@@ -11,14 +11,24 @@ export function isOpenRouterConfigured() {
   return Boolean(process.env.OPENROUTER_API_KEY?.trim())
 }
 
+export function getMissingAgentProviderKeys() {
+  return [
+    ["GOOGLE_GENERATIVE_AI_API_KEY", process.env.GOOGLE_GENERATIVE_AI_API_KEY],
+    ["OPENROUTER_API_KEY", process.env.OPENROUTER_API_KEY],
+  ]
+    .filter(([, value]) => !value?.trim())
+    .map(([name]) => name)
+}
+
 export function isAgentModeConfigured() {
   return isOpenRouterConfigured()
 }
 
 export const vertex = customProvider({
   languageModels: {
-    "google-gemini-3.5-flash-lite": google("gemini-3.5-flash-lite"),
     "google-gemini-3.5-flash": google("gemini-3.5-flash"),
+    "google-gemini-4-helium": google("gemini-4-helium"),
+    "google-gemini-3.5-flash-lite": google("gemini-3.5-flash-lite"),
     "google-gemini-3.1-flash-lite": google("gemini-3.1-flash-lite"),
     "google-gemini-2.5-flash-lite": google("gemini-2.5-flash-lite"),
     "google-gemini-4-hydrogen": google("gemini-4-hydrogen"),

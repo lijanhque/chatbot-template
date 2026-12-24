@@ -3,60 +3,20 @@ import { z } from "zod"
 
 const MAX_CODE_CHARACTERS = 60_000
 
-/**
- * Professional design system injected into the system prompt whenever
- * Canvas mode is on. Written as concrete, copy-able recipes because the
- * free-tier models used here (Meta Muse Ember, NVIDIA Nemotron Nano)
- * produce generic output from vague instructions like "make it beautiful";
- * explicit class strings and a section checklist raise the floor a lot.
- */
-export const CANVAS_DESIGN_GUIDE = `CANVAS DESIGN GUIDE — build every canvas like an award-winning product designer + senior front-end engineer, not a template demo:
+export const CANVAS_DESIGN_GUIDE = `CANVAS REACT DESIGN SKILL
 
-WORKFLOW & HARD RULES
-- Call create_react_canvas EXACTLY ONCE per user request, with the complete final component. Never call it again to refine, extend, or fix; after it succeeds, reply with a 1-2 sentence summary only.
-- Single TSX file, default-exported App. Only 'react' may be imported. Small helper components in the same file are encouraged.
-- Keep code compact and data-driven: define data arrays (features, plans, menu items, testimonials) and .map() them; extract repeated class strings into consts (e.g. const BTN = "..."). Target under ~400 lines — complete and polished beats sprawling. Never stop mid-component.
-- Every interactive element must WORK: buttons change state, tabs switch panels, forms validate and show a success state, FAQ items expand. No dead buttons, no href="#" placeholders, no lorem ipsum — write realistic copy with specific numbers and believable details.
-- No external images, fonts, or URLs. Visuals come from CSS gradients, blur blobs, SVG shapes/patterns and inline SVG icons (write tiny path icons yourself, stroke="currentColor" strokeWidth={2} fill="none"). Avoid emojis in professional UI.
+Design for the user's actual request, not a preset template. First identify the component's purpose, audience, and primary action. Match the scale: a small widget stays small; build a full page only when asked. Choose a clear visual direction from the subject matter, then use a restrained palette, deliberate type hierarchy, strong alignment, and enough whitespace. Keep one memorable detail and remove decoration that does not help the task.
 
-VISUAL SYSTEM (apply consistently to every canvas)
-- Pick ONE accent color and sophisticated neutrals, e.g. warm stone/amber for coffee, emerald for finance, rose for beauty, sky for travel. NEVER cliché purple-blue gradients, NEVER pure gray text everywhere. Alternate white / slate-50 / stone-50 sections; dark sections (slate-950/stone-900) for contrast bands like hero glow or final CTA.
-- Typography: headlines "text-4xl md:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.05]"; section titles "text-3xl md:text-4xl font-bold tracking-tight"; body "text-slate-600 leading-relaxed"; eyebrow labels above titles: "text-sm font-bold uppercase tracking-widest text-<accent>-600".
-- Spacing rhythm: sections "py-20 md:py-28", inner container "mx-auto max-w-7xl px-6". Generous whitespace is what makes design look expensive — when in doubt, add padding.
-- Surfaces: cards "rounded-3xl border border-slate-200 bg-white p-8 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"; primary button "rounded-full bg-<accent>-600 px-6 py-3 font-semibold text-white shadow-lg shadow-<accent>-600/25 transition hover:-translate-y-0.5 hover:bg-<accent>-500"; secondary button "rounded-full border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-800 transition hover:border-slate-900".
-- Radius + shadow language must be consistent within the page (all rounded-3xl cards, pill buttons, soft shadows).
+Avoid generic AI styling: no automatic purple-blue gradients, random blobs, fake metrics or testimonials, repeated card grids, oversized rounded surfaces, decorative all-caps labels, or motion for its own sake. Do not invent product claims or filler sections. Use specific, concise copy and visual elements that clarify the content.
 
-LANDING PAGE ANATOMY (include the parts that fit the request; a small widget needs only its hero + content + footer-free polish)
-1. Sticky nav: "sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur" with logo mark + name, 3-4 links, one primary CTA button. Mobile: simple wrap or hide links (canvas has no router).
-2. Hero: centered or split layout; small pill badge ("● New: ..." with animate-pulse dot), huge headline with ONE accent-colored or gradient-text phrase, one-sentence subcopy, dual CTAs (primary + secondary), then a product visual: a styled mock card/window, dashboard skeleton, or interactive widget — never a bare screenshot placeholder. Add a stats row (4.9/5, 12k+ users, etc.) or avatar cluster made of colored initial circles.
-3. Logo/proof strip: row of fictional wordmarks in slate-400 font-semibold.
-4. Features: eyebrow + title + 3-6 cards in "grid gap-6 md:grid-cols-3" (or bento grid mixing md:col-span-2), each with icon in a tinted rounded-2xl square, title, 1-2 sentence copy.
-5. Interactive showcase: tabs, slider, configurator, cart, quiz, chart (bars built from divs with heights in %), or before/after — something the user can play with.
-6. Testimonials: 2-3 cards, stars via SVG, quote, name + role, initial avatar.
-7. Pricing (if relevant): 3 tiers, middle highlighted ("scale-105 ring-2 ring-<accent>-600" + Most popular badge), feature lists with check SVGs, working monthly/yearly toggle that changes prices.
-8. FAQ: accordion with useState (chevron rotates, max-h transition).
-9. Final CTA band: dark rounded-[2.5rem] panel with gradient glow blobs, headline, email input + button with success state.
-10. Footer: logo, columns of links, copyright line.
+Build a complete, self-contained TSX component with a default-exported App. Import only from 'react'; use Tailwind utility classes or inline styles, with no external packages, images, fonts, network requests, or CSS imports. Keep it proportionate and readable rather than maximizing length. Use state only when interaction needs it, derive display values from state, use stable keys for lists, and make each visible control work. Prefer semantic HTML, labeled inputs, keyboard access, visible focus, responsive layouts, sufficient contrast, and reduced-motion support.
 
-ANIMATION & MOTION (stunning but tasteful)
-- Define keyframes once in a <style> tag inside the component, e.g. fade-up, float, marquee, pulse-soft, shimmer. Apply with Tailwind arbitrary values: className="animate-[fade-up_0.8s_ease_both]" and stagger with style={{ animationDelay: "120ms" }}.
-- Hero entrance: badge → headline → subcopy → CTAs → visual, staggered fade-up.
-- Ambient motion: two blurred gradient blobs "absolute rounded-full blur-3xl opacity-30 animate-[float_9s_ease-in-out_infinite]" behind hero; a slow marquee for logos/quotes.
-- Micro-interactions everywhere: hover:-translate-y-1 hover:shadow-xl on cards, hover:scale-105 on icons/images, transition-all duration-300 on buttons, group-hover arrow translate-x.
-- Animated counters: useEffect + setInterval counting up when a stat mounts.
-- Respect prefers-reduced-motion via the <style> media query disabling animations.
-
-RESPONSIVE & ACCESSIBILITY
-- Mobile-first: stack everything, grids single-column until md:; buttons min height py-3 (touch-friendly); test headline wraps gracefully (leading none too tight).
-- Contrast: body text slate-600 or darker on light, white/slate-300 on dark. Focus states: focus:outline-none focus:ring-2 ring-<accent>-500 on inputs/buttons.
-
-QUALITY CHECK BEFORE CALLING THE TOOL
-Clear hierarchy within 3 seconds; one accent color used consistently; generous consistent spacing; realistic specific copy (names, numbers, prices); every control works; mobile layout stacks cleanly; code complete and under ~400 lines. If a section would be filler, cut it and polish what remains.`
+Before calling the tool, check that the result matches the requested scope, has a coherent hierarchy on mobile and desktop, and contains no dead controls or unsupported content. Call create_react_canvas exactly once with the complete component, then give a brief summary.`
 
 function reactCanvasTool(onCall: () => boolean) {
   return tool({
     description:
-      "Create an interactive React canvas artifact: a single-file TSX component the user can use and interact with live in the chat (state, hooks, events all work). Use when the user asks for a UI component, widget, interactive demo, mini-app, landing page, calculator, form, game, or visualization they should play with rather than just read. Call this tool by its exact name create_react_canvas, EXACTLY ONCE per user request with the complete final component, then reply with a brief summary — never call it again to refine or extend, and never invent variant tool names. Rules: one self-contained TSX file with `export default function App()`; the ONLY allowed import is from 'react' (no other packages, files, or CSS imports — draw icons with inline SVG); style with Tailwind utility classes or inline styles following the design guide; keep all state in memory (no localStorage, no fetch to authenticated endpoints — the preview runs in a sandboxed frame); never emit the sequence </script> in the code; keep the code compact and data-driven (arrays + .map(), shared class-string consts), under ~400 lines.",
+      "Create a live, interactive React preview when the user asks for a component, widget, demo, mini-app, page, or visualization. Build only the requested scope and follow the Canvas React Design Skill in the system instructions. Use one self-contained TSX component with `export default function App()`; import only from 'react'; use Tailwind classes or inline styles; keep state in memory; do not use external packages, files, CSS imports, network requests, or the sequence </script>. Make visible controls work. Call create_react_canvas exactly once with the complete component and then give a brief summary.",
     inputSchema: z.object({
       title: z
         .string()
@@ -73,7 +33,7 @@ function reactCanvasTool(onCall: () => boolean) {
         .min(1)
         .max(MAX_CODE_CHARACTERS)
         .describe(
-          "Complete single-file TSX component with `export default function App()`. Only 'react' may be imported. Compact, data-driven, professional design per the system-prompt design guide."
+          "Complete self-contained TSX component with `export default function App()`. Only 'react' may be imported. Follow the Canvas React Design Skill system instructions."
         ),
     }),
     outputSchema: z.object({
@@ -152,9 +112,8 @@ function modelMessageText(content: unknown): string {
  * Replace full canvas tool results in model messages with a compact
  * confirmation. The UI keeps the code (it lives in the UI message part),
  * but the model does not need its own component echoed back: the echo
- * (a) invites repeat-call loops (Muse regenerates its own code),
- * (b) bloats the next request past provider per-minute limits (verified
- * Groq gpt-oss step-2 413s), and (c) wastes output budget everywhere.
+ * (a) invites repeat-call loops, (b) bloats the next request past provider
+ * limits, and (c) wastes output budget.
  * Used via prepareStep's messages override after the first Canvas call.
  */
 export function pruneCanvasToolResults<T>(messages: T[]): T[] {
@@ -212,8 +171,5 @@ export function canvasIntentFromModelMessages(messages: unknown): boolean {
   return false
 }
 
-// Note: no model gets a forced toolChoice for Canvas. Provider testing
-// showed named choices throw AI_ToolChoiceViolationError on models that
-// ignore them (Gemini Flash Lite), and "required" itself errors on Groq
-// gpt-oss. Auto choice + mandatory prompt + step-0 tool restriction in
-// prepareStep (app/api/chat/route.ts) is the reliable combination.
+// Keep Canvas tool choice on auto; step-0 tool restriction in
+// prepareStep (app/api/chat/route.ts) provides the required steering.

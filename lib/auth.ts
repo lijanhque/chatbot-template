@@ -7,7 +7,20 @@ import { db } from "@/db"
 import { account, session, user, verification } from "@/db/schema"
 
 const secret = process.env.BETTER_AUTH_SECRET
-const baseURL = process.env.BETTER_AUTH_URL ?? {
+const configuredBaseURL = process.env.BETTER_AUTH_URL?.trim()
+let configuredOrigin: string | undefined
+
+if (configuredBaseURL) {
+  try {
+    configuredOrigin = new URL(configuredBaseURL).origin
+  } catch {
+    throw new Error(
+      "BETTER_AUTH_URL must be an absolute URL, for example https://app.example.com."
+    )
+  }
+}
+
+const baseURL = configuredOrigin ?? {
   allowedHosts: [
     "*.app.github.dev",
     "chatbot-template-ebon-zeta.vercel.app",
@@ -19,16 +32,18 @@ const baseURL = process.env.BETTER_AUTH_URL ?? {
 }
 
 if (!secret) {
-  throw new Error("BETTER_AUTH_SECRET is required to initialize authentication.")
+  throw new Error(
+    "BETTER_AUTH_SECRET is required to initialize authentication."
+  )
 }
 
 export const auth = betterAuth({
   appName: "Vertix",
   baseURL,
   trustedOrigins: [
-    "https://*.app.github.dev",
+    ...(configuredOrigin ? [configuredOrigin] : []),
     "https://chatbot-template-ebon-zeta.vercel.app",
-  "  https://chatbot-template-beryl-three.vercel.app",
+    "https://chatbot-template-beryl-three.vercel.app",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
   ],

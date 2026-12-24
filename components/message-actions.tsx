@@ -1,7 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { CheckIcon, CopyIcon, RefreshCcwIcon } from "lucide-react"
+import {
+  CheckIcon,
+  CopyIcon,
+  RefreshCcwIcon,
+} from "@/components/coolicons"
 
 import { Button } from "@/components/ui/button"
 import { MessageFooter } from "@/components/ui/message"

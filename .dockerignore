@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.github
+.vscode
+.claude
+.kilo
+.agents
+.env*
+!.env.example
+*.log
+*.png
+package-lock.json

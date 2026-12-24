@@ -12,7 +12,7 @@ import {
   GlobeIcon,
   PanelsTopLeftIcon,
   XIcon,
-} from "lucide-react"
+} from "@/components/coolicons"
 
 import type { ReactCanvasToolPart } from "@/tools"
 import { StatusIcon } from "@/components/status-icon"
@@ -35,7 +35,6 @@ import {
   TraceLine,
   TraceIcon,
   TraceTitle,
-  ShimmerLine,
 } from "@/components/ui/trace"
 import { cn } from "@/lib/utils"
 
@@ -281,11 +280,13 @@ async function compileReactPreview(
 }
 
 function runningLine(isStreaming: boolean, label: string) {
-  if (isStreaming) return <ShimmerLine />
   return (
-    <TraceLine status="pending">
+    <TraceLine status={isStreaming ? "running" : "pending"}>
       <TraceIcon>
-        <StatusIcon icon={PanelsTopLeftIcon} />
+        <StatusIcon
+          status={isStreaming ? "running" : undefined}
+          icon={PanelsTopLeftIcon}
+        />
       </TraceIcon>
       <TraceTitle>{label}</TraceTitle>
     </TraceLine>
@@ -345,7 +346,7 @@ export function ReactCanvasPart({
   }
 
   if (part.state !== "output-available" || !code || !title) {
-    return runningLine(isStreaming, "Building React canvas")
+    return runningLine(isStreaming, "Building canvas")
   }
 
   const slug = slugifyTitle(title)
@@ -395,7 +396,7 @@ export function ReactCanvasPart({
         <div
           className={`flex ${previewHeightClass} w-full min-w-0 items-center justify-center rounded-xl border bg-muted/40 text-sm text-muted-foreground`}
         >
-          Compiling preview…
+          Preparing preview…
         </div>
       )}
     </>
@@ -413,10 +414,6 @@ export function ReactCanvasPart({
     </CodeBlock>
   )
 
-  // No wrapper div around the TraceLine: the Trace container sizes any
-  // direct child that contains a trace-line to fit-content (w-fit), which
-  // would shrink this card instead of giving it the full message width.
-  // The Trace gap handles spacing between these siblings.
   return (
     <>
       <TraceLine className="max-w-full">

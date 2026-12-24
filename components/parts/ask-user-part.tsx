@@ -1,5 +1,5 @@
 import { type AskUserToolPart } from "@/tools"
-import { MessageCircleQuestionIcon } from "lucide-react"
+import { MessageCircleQuestionIcon } from "@/components/coolicons"
 import { StatusIcon } from "@/components/status-icon"
 import {
   TraceCollapsible,

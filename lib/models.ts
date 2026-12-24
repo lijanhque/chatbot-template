@@ -21,6 +21,7 @@ export const MODELS = [
     name: "Google Gemini 2.5 Flash Lite",
   },
   { id: "google-gemini-4-hydrogen", name: "Google Gemini 4 Hydrogen" },
+  { id: "google-gemini-4-helium", name: "Google Gemini 4 Helium" },
   { id: "google-gemini-4-neon", name: "Google Gemini 4 Neon" },
 
   { id: "groq-gpt-oss-20b", name: "Groq GPT OSS 20B" },
@@ -55,12 +56,24 @@ export const MODELS = [
 
 export const DEFAULT_MODEL = MODELS[0].id
 
-export const AGENT_MODEL_ID = "openrouter-nvidia-nano-free"
+export const AGENT_MODEL_ID = "google-gemini-3.5-flash"
 export const PROJECT_AGENT_MODEL_ID = "openrouter-nvidia-lightning-free"
 export const PROJECT_AGENT_MODEL_NAME = "vertexAgent"
-// The main Agent-mode agent runs on NVIDIA Nemotron Nano via OpenRouter.
-// The research subagent runs on NVIDIA Nemotron 3.5 Lightning for sub-agent tasks.
 export const RESEARCH_SUBAGENT_MODEL_ID = PROJECT_AGENT_MODEL_ID
+export const RESEARCH_GEMINI_HELIUM_MODEL_ID = "google-gemini-4-helium"
+export const RESEARCH_OPENROUTER_MODEL_ID = "openrouter-free"
+
+export function resolveChatModelId({
+  modelId,
+  agentMode,
+}: {
+  modelId?: string
+  agentMode: boolean
+  canvasEnabled?: boolean
+}) {
+  if (agentMode) return AGENT_MODEL_ID
+  return modelId ?? DEFAULT_MODEL
+}
 
 export interface GatewayModel {
   id: string

@@ -10,7 +10,10 @@ import { z } from "zod"
 
 import { extractDocument } from "./extract_document"
 import { getSupermemoryTools, isSupermemoryConfigured } from "./supermemory"
-import { RESEARCH_SUBAGENT_MODEL_ID } from "@/lib/models"
+import {
+  RESEARCH_GEMINI_HELIUM_MODEL_ID,
+  RESEARCH_OPENROUTER_MODEL_ID,
+} from "@/lib/models"
 import {
   isCodeExecutionConfigured,
   getCodeExecutionTool,
@@ -18,7 +21,9 @@ import {
 import { isParallelConfigured, getParallelTools } from "@/lib/parallel"
 import { vertex } from "@/lib/vertex"
 
-const MAX_RESEARCH_TASKS_PER_TURN = 6
+const MAX_RESEARCH_TASKS_PER_WORKER = 3
+const RESEARCH_WORKERS = ["gemini-helium", "openrouter"] as const
+type ResearchWorker = (typeof RESEARCH_WORKERS)[number]
 
 const RESEARCH_SUBAGENT_INSTRUCTIONS = `You are a rigorous research agent. Complete the task autonomously and return your findings as your final response. That final response IS the deliverable: it will be handed back to the orchestrating agent, so make it a complete, self-contained summary.
 
@@ -57,13 +62,16 @@ export function createResearchTool(params: {
     codeExecutionEnabled = false,
     onUsage,
   } = params
-  let researchTasksStarted = 0
+  const researchTasksStarted: Record<ResearchWorker, number> = {
+    "gemini-helium": 0,
+    openrouter: 0,
+  }
   const searchDescription = isParallelConfigured()
     ? "Parallel web search and extraction"
     : undefined
 
   return tool({
-    description: `Delegate a self-contained research task to a dedicated subagent with ${searchDescription || "document extraction for supplied URLs"} and memory tools. Use this for web research, fact-finding, comparisons, and questions needing current or time-sensitive facts. Give the subagent one focused task; call it multiple times in parallel for independent sub-questions. Set phase to "verify" to independently check supplied claims and counter-evidence. It returns a complete summary with sources. At most ${MAX_RESEARCH_TASKS_PER_TURN} tasks can be delegated per Agent run.`,
+    description: `Delegate a self-contained research task to one of two parallel subagents, with ${searchDescription || "document extraction for supplied URLs"} and memory tools. Use this for web research, fact-finding, comparisons, and questions needing current or time-sensitive facts. For substantial requests, launch independent tasks in parallel using one "gemini-helium" worker and one "openrouter" worker. Set phase to "verify" to independently check supplied claims and counter-evidence. It returns a complete summary with sources. Each worker can handle at most ${MAX_RESEARCH_TASKS_PER_WORKER} tasks per Agent run.`,
     inputSchema: z.object({
       task: z
         .string()
@@ -76,6 +84,12 @@ export function createResearchTool(params: {
         .describe(
           "Relevant context to pass along: user constraints, preferences, or what has already been established"
         ),
+      worker: z
+        .enum(RESEARCH_WORKERS)
+        .default("openrouter")
+        .describe(
+          "Choose gemini-helium for Gemini 4 Helium, or openrouter for the single OpenRouter free-model router. For substantial research, use both workers in parallel."
+        ),
       phase: z
         .enum(["research", "verify"])
         .optional()
@@ -84,18 +98,23 @@ export function createResearchTool(params: {
         ),
     }),
     execute: async function* (
-      { task, context, phase = "research" },
+      { task, context, phase = "research", worker = "openrouter" },
       { abortSignal }
     ) {
-      if (researchTasksStarted >= MAX_RESEARCH_TASKS_PER_TURN) {
+      if (researchTasksStarted[worker] >= MAX_RESEARCH_TASKS_PER_WORKER) {
         throw new Error(
-          `The per-Agent-run research limit of ${MAX_RESEARCH_TASKS_PER_TURN} tasks has been reached.`
+          `The ${worker} research worker limit of ${MAX_RESEARCH_TASKS_PER_WORKER} tasks has been reached.`
         )
       }
-      researchTasksStarted += 1
+      researchTasksStarted[worker] += 1
+
+      const modelId =
+        worker === "gemini-helium"
+          ? RESEARCH_GEMINI_HELIUM_MODEL_ID
+          : RESEARCH_OPENROUTER_MODEL_ID
 
       const researchSubagent = new ToolLoopAgent({
-        model: vertex.languageModel(RESEARCH_SUBAGENT_MODEL_ID),
+        model: vertex.languageModel(modelId),
         instructions: [
           RESEARCH_SUBAGENT_INSTRUCTIONS,
           phase === "verify" ? VERIFICATION_INSTRUCTIONS : undefined,
@@ -117,11 +136,17 @@ export function createResearchTool(params: {
         },
         stopWhen: isStepCount(25),
         maxRetries: 2,
-        // Subagent model is OpenRouter NVIDIA Nemotron Nano (see
-        // RESEARCH_SUBAGENT_MODEL_ID in lib/models.ts); reasoning option
-        // mirrors the main agent.
         providerOptions: {
-          openrouter: { reasoning: { effort: "medium" } },
+          ...(worker === "openrouter"
+            ? { openrouter: { reasoning: { effort: "medium" } } }
+            : {
+                google: {
+                  thinkingConfig: {
+                    includeThoughts: true,
+                    thinkingLevel: "medium",
+                  },
+                },
+              }),
         },
       })
 
